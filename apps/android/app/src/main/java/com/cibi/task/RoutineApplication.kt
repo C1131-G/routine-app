@@ -2,6 +2,7 @@ package com.cibi.task
 
 import android.app.Application
 import androidx.room.Room
+import com.cibi.task.data.MIGRATION_1_2
 import com.cibi.task.data.RoutineDatabase
 import com.cibi.task.data.TaskRepository
 import io.github.jan.supabase.SupabaseClient
@@ -22,10 +23,10 @@ class RoutineApplication : Application() {
     }
 
     private val database by lazy {
-        Room.databaseBuilder(this, RoutineDatabase::class.java, "routine.db").build()
+        Room.databaseBuilder(this, RoutineDatabase::class.java, "routine.db").addMigrations(MIGRATION_1_2).build()
     }
 
     val tasks: TaskRepository by lazy {
-        TaskRepository(this, database.tasks(), requireNotNull(supabase))
+        TaskRepository(this, database.tasks(), database.reviews(), requireNotNull(supabase))
     }
 }

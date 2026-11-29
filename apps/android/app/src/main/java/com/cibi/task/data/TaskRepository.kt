@@ -11,24 +11,173 @@ import io.github.jan.supabase.postgrest.from
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Instant
+import java.time.LocalDate
 import java.util.UUID
 
 class TaskRepository(
     private val context: Context,
     private val dao: TaskDao,
+    private val reviews: ReviewDao,
     private val supabase: SupabaseClient,
 ) {
     private val syncMutex = Mutex()
 
     fun observe(ownerId: String) = dao.observeActive(ownerId)
 
+    fun observeDay(
+        ownerId: String,
+        day: String,
+    ) = dao.observeDay(ownerId, day)
+
+    fun observeReviews(ownerId: String) = reviews.observe(ownerId)
+
     suspend fun add(
         ownerId: String,
         title: String,
+        day: String,
+        time: String?,
+        frequency: String,
     ) {
         val cleanTitle = title.trim().take(240)
         if (cleanTitle.isEmpty()) return
-        dao.upsert(TaskEntity(UUID.randomUUID().toString(), ownerId, cleanTitle, false, now(), pending = true))
+        val id = UUID.randomUUID().toString()
+        dao.upsert(
+            TaskEntity(
+                id,
+                ownerId,
+                cleanTitle,
+                false,
+                now(),
+                pending = true,
+                plannedDate = day,
+                dueTime = time,
+                frequency = frequency,
+                seriesId = if (frequency == "once") null else id,
+            ),
+        )
+        scheduleSync()
+    }
+
+    suspend fun updateTask(
+        task: TaskEntity,
+        title: String,
+        day: String,
+        time: String?,
+        frequency: String,
+    ) {
+        val cleanTitle = title.trim().take(240)
+        if (cleanTitle.isEmpty()) return
+        dao.upsert(
+            task.copy(
+                title = cleanTitle,
+                plannedDate = day,
+                dueTime = time,
+                frequency = frequency,
+                seriesId = if (frequency == "once") null else task.seriesId ?: task.id,
+                updatedAt = now(),
+                pending = true,
+                conflict = false,
+            ),
+        )
+        scheduleSync()
+    }
+
+    suspend fun setReviewDetail(
+        task: TaskEntity,
+        reason: String,
+        note: String,
+    ) {
+        dao.upsert(
+            task.copy(
+                incompleteReason = reason.trim().take(240).ifBlank { null },
+                reviewNote = note.trim().take(2000).ifBlank { null },
+                updatedAt = now(),
+                pending = true,
+                conflict = false,
+            ),
+        )
+        scheduleSync()
+    }
+
+    suspend fun completeReview(
+        ownerId: String,
+        day: String,
+        note: String,
+    ): Boolean {
+        val dayTasks = dao.all(ownerId).filter { it.deletedAt == null && it.plannedDate == day }
+        if (dayTasks.any { !it.isDone && it.incompleteReason.isNullOrBlank() }) return false
+        val current = reviews.byDay(ownerId, day)
+        reviews.upsert(
+            DailyReview(
+                current?.id ?: UUID.randomUUID().toString(),
+                ownerId,
+                day,
+                note.trim().take(2000),
+                now(),
+                pending = true,
+                lastSyncedAt = current?.lastSyncedAt,
+            ),
+        )
+        planNextDay(ownerId, day)
+        scheduleSync()
+        return true
+    }
+
+    suspend fun planNextDay(
+        ownerId: String,
+        day: String,
+    ) {
+        val next = LocalDate.parse(day).plusDays(1)
+        val existing = dao.all(ownerId)
+        existing.filter { it.deletedAt == null && it.plannedDate == day }.forEach { task ->
+            val repeatDate =
+                when (task.frequency) {
+                    "daily" -> next
+                    "weekdays" -> generateSequence(next) { it.plusDays(1) }.first { it.dayOfWeek.value <= 5 }
+                    "weekly" -> next.plusDays(6)
+                    else -> null
+                }
+            if (!task.isDone && repeatDate != next) {
+                val carryId = UUID.nameUUIDFromBytes("carry:${task.id}:$next".toByteArray()).toString()
+                if (existing.none { it.id == carryId }) {
+                    dao.upsert(
+                        task.copy(
+                            id = carryId,
+                            plannedDate = next.toString(),
+                            frequency = "once",
+                            seriesId = null,
+                            isDone = false,
+                            incompleteReason = null,
+                            reviewNote = null,
+                            updatedAt = now(),
+                            lastSyncedAt = null,
+                            pending = true,
+                            conflict = false,
+                        ),
+                    )
+                }
+            }
+            if (repeatDate != null) {
+                val key = task.seriesId ?: task.id
+                val date = repeatDate.toString()
+                if (existing.none { it.deletedAt == null && it.plannedDate == date && it.seriesId == key }) {
+                    dao.upsert(
+                        task.copy(
+                            id = UUID.nameUUIDFromBytes("repeat:$key:$date".toByteArray()).toString(),
+                            plannedDate = date,
+                            seriesId = key,
+                            isDone = false,
+                            incompleteReason = null,
+                            reviewNote = null,
+                            updatedAt = now(),
+                            lastSyncedAt = null,
+                            pending = true,
+                            conflict = false,
+                        ),
+                    )
+                }
+            }
+        }
         scheduleSync()
     }
 
@@ -40,9 +189,12 @@ class TaskRepository(
         scheduleSync()
     }
 
-    suspend fun pendingCount(ownerId: String) = dao.pendingCount(ownerId)
+    suspend fun pendingCount(ownerId: String) = dao.pendingCount(ownerId) + reviews.pendingCount(ownerId)
 
-    suspend fun clear() = dao.clear()
+    suspend fun clear() {
+        dao.clear()
+        reviews.clear()
+    }
 
     suspend fun resolveConflict(
         task: TaskEntity,
@@ -98,6 +250,20 @@ class TaskRepository(
                 .forEach { remote ->
                     val local = localById[remote.id]
                     if (local == null || !local.pending) dao.upsert(remote.toLocal())
+                }
+            reviews.pending(ownerId).forEach { local ->
+                supabase.from("daily_reviews").upsert(local.toRemote())
+                reviews.markSynced(local.id, local.updatedAt)
+            }
+            val localReviews = reviews.all(ownerId).associateBy { it.id }
+            supabase
+                .from("daily_reviews")
+                .select {
+                    filter { eq("user_id", ownerId) }
+                }.decodeList<RemoteReview>()
+                .forEach { remote ->
+                    val local = localReviews[remote.id]
+                    if (local == null || !local.pending) reviews.upsert(remote.toLocal())
                 }
         }
 

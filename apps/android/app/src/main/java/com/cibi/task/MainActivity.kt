@@ -92,9 +92,13 @@ class MainActivity : FragmentActivity() {
                 locked = locked,
                 message = message,
                 tasks = if (client != null) ownerId?.let { app.tasks.observe(it) } else null,
+                reviews = if (client != null) ownerId?.let { app.tasks.observeReviews(it) } else null,
                 onSignIn = ::signIn,
                 onUnlock = ::unlock,
                 onAddTask = ::addTask,
+                onEditTask = ::editTask,
+                onReviewDetail = ::reviewDetail,
+                onCompleteReview = ::completeReview,
                 onToggleTask = ::toggleTask,
                 onResolveConflict = ::resolveConflict,
                 onSync = { app.tasks.scheduleSync() },
@@ -137,9 +141,46 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    private fun addTask(title: String) {
+    private fun addTask(
+        title: String,
+        day: String,
+        time: String?,
+        frequency: String,
+    ) {
         val user = ownerId ?: return
-        lifecycleScope.launch { app.tasks.add(user, title) }
+        lifecycleScope.launch { app.tasks.add(user, title, day, time, frequency) }
+    }
+
+    private fun editTask(
+        task: TaskEntity,
+        title: String,
+        day: String,
+        time: String?,
+        frequency: String,
+    ) {
+        lifecycleScope.launch { app.tasks.updateTask(task, title, day, time, frequency) }
+    }
+
+    private fun reviewDetail(
+        task: TaskEntity,
+        reason: String,
+        note: String,
+    ) {
+        lifecycleScope.launch { app.tasks.setReviewDetail(task, reason, note) }
+    }
+
+    private fun completeReview(
+        day: String,
+        note: String,
+    ) {
+        val user = ownerId ?: return
+        lifecycleScope.launch {
+            if (app.tasks.completeReview(user, day, note)) {
+                message = "Review saved. Tomorrow's plan is ready."
+            } else {
+                message = "Add a reason for every unfinished task."
+            }
+        }
     }
 
     private fun toggleTask(task: TaskEntity) {

@@ -11,6 +11,14 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE ownerId = :ownerId AND deletedAt IS NULL ORDER BY updatedAt DESC")
     fun observeActive(ownerId: String): Flow<List<TaskEntity>>
 
+    @Query(
+        "SELECT * FROM tasks WHERE ownerId = :ownerId AND deletedAt IS NULL AND plannedDate = :day ORDER BY dueTime IS NULL, dueTime, updatedAt",
+    )
+    fun observeDay(
+        ownerId: String,
+        day: String,
+    ): Flow<List<TaskEntity>>
+
     @Query("SELECT * FROM tasks WHERE ownerId = :ownerId AND pending = 1")
     suspend fun pending(ownerId: String): List<TaskEntity>
 

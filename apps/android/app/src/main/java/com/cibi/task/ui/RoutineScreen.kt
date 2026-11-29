@@ -5,27 +5,20 @@ package com.cibi.task.ui
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.cibi.task.data.DailyReview
 import com.cibi.task.data.TaskEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -51,9 +45,13 @@ fun RoutineScreen(
     locked: Boolean,
     message: String?,
     tasks: Flow<List<TaskEntity>>?,
+    reviews: Flow<List<DailyReview>>?,
     onSignIn: (String, String) -> Unit,
     onUnlock: () -> Unit,
-    onAddTask: (String) -> Unit,
+    onAddTask: (String, String, String?, String) -> Unit,
+    onEditTask: (TaskEntity, String, String, String?, String) -> Unit,
+    onReviewDetail: (TaskEntity, String, String) -> Unit,
+    onCompleteReview: (String, String) -> Unit,
     onToggleTask: (TaskEntity) -> Unit,
     onResolveConflict: (TaskEntity, Boolean) -> Unit,
     onSync: () -> Unit,
@@ -83,7 +81,20 @@ fun RoutineScreen(
                         action = "Unlock",
                         onAction = onUnlock,
                     )
-                else -> TaskHome(tasks, message, onAddTask, onToggleTask, onResolveConflict, onSync, onSignOut)
+                else ->
+                    PlanningScreen(
+                        requireNotNull(tasks),
+                        requireNotNull(reviews),
+                        message,
+                        onAddTask,
+                        onEditTask,
+                        onReviewDetail,
+                        onCompleteReview,
+                        onToggleTask,
+                        onResolveConflict,
+                        onSync,
+                        onSignOut,
+                    )
             }
         }
     }
@@ -147,64 +158,5 @@ private fun LoginScreen(
             enabled = !busy && email.isNotBlank() && password.isNotBlank(),
             modifier = Modifier.fillMaxWidth(),
         ) { Text(if (busy) "Signing in…" else "Sign in") }
-    }
-}
-
-@Composable
-private fun TaskHome(
-    taskFlow: Flow<List<TaskEntity>>?,
-    message: String?,
-    onAddTask: (String) -> Unit,
-    onToggleTask: (TaskEntity) -> Unit,
-    onResolveConflict: (TaskEntity, Boolean) -> Unit,
-    onSync: () -> Unit,
-    onSignOut: () -> Unit,
-) {
-    val tasks by requireNotNull(taskFlow).collectAsState(initial = emptyList())
-    var draft by remember { mutableStateOf("") }
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-        Spacer(Modifier.height(28.dp))
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Today", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            OutlinedButton(onClick = onSync) { Text("Sync") }
-        }
-        Text("A little progress counts.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (message != null) Text(message, color = MaterialTheme.colorScheme.error)
-        Spacer(Modifier.height(24.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(draft, { draft = it }, label = { Text("Add a task") }, singleLine = true, modifier = Modifier.weight(1f))
-            Button(onClick = {
-                onAddTask(draft)
-                draft = ""
-            }, enabled = draft.isNotBlank(), modifier = Modifier.padding(start = 8.dp)) {
-                Text("Add")
-            }
-        }
-        Spacer(Modifier.height(20.dp))
-        LazyColumn(modifier = Modifier.weight(1f), contentPadding = PaddingValues(bottom = 20.dp)) {
-            items(tasks, key = { it.id }) { task ->
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                    Checkbox(checked = task.isDone, onCheckedChange = { onToggleTask(task) })
-                    Column(modifier = Modifier.weight(1f).padding(start = 8.dp)) {
-                        Text(task.title)
-                        if (task.conflict) {
-                            Text("Needs sync review", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
-                            Row {
-                                OutlinedButton(onClick = { onResolveConflict(task, true) }) { Text("Keep mine") }
-                                OutlinedButton(onClick = { onResolveConflict(task, false) }) { Text("Use cloud") }
-                            }
-                        } else if (task.pending) {
-                            Text(
-                                "Saved on phone",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.labelSmall,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-        OutlinedButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth()) { Text("Sign out") }
-        Spacer(Modifier.height(18.dp))
     }
 }

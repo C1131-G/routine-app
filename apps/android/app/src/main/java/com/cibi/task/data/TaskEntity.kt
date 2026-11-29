@@ -1,5 +1,6 @@
 package com.cibi.task.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -14,4 +15,10 @@ data class TaskEntity(
     val lastSyncedAt: String? = null,
     val pending: Boolean = false,
     val conflict: Boolean = false,
+    val plannedDate: String? = null,
+    val dueTime: String? = null,
+    @ColumnInfo(defaultValue = "'once'") val frequency: String = "once",
+    val seriesId: String? = null,
+    val incompleteReason: String? = null,
+    val reviewNote: String? = null,
 )
