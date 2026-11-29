@@ -162,11 +162,11 @@ fun PlanningScreen(
             }) { Icon(Icons.Filled.KeyboardArrowRight, contentDescription = "Next day") }
         }
         if (message != null) Text(message, color = MaterialTheme.colorScheme.error)
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(24.dp))
         Text("Your plan", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         Text("${tasks.count { it.isDone }} of ${tasks.size} completed", color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (tasks.isEmpty()) {
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
             Text("Nothing planned yet. Add the first thing you want to do.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         tasks.forEach { task ->
@@ -202,7 +202,7 @@ fun PlanningScreen(
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 2,
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
                 Button(
                     onClick = { onCompleteReview(selected.toString(), reviewNote) },
                     enabled = tasks.none { !it.isDone && it.incompleteReason.isNullOrBlank() },
@@ -245,34 +245,37 @@ private fun TaskRow(
     onResolveConflict: (TaskEntity, Boolean) -> Unit,
     onEdit: () -> Unit,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
-        Checkbox(checked = task.isDone, onCheckedChange = { onToggle(task) })
-        Column(modifier = Modifier.weight(1f).padding(start = 8.dp)) {
-            Text(task.title, fontWeight = FontWeight.Medium)
-            val detail = listOfNotNull(task.dueTime?.take(5), task.frequency.takeIf { it != "once" }).joinToString(" · ")
-            if (detail.isNotEmpty()) {
-                Text(
-                    detail,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            if (task.pending) {
-                Text(
-                    "Saved on phone",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            if (task.conflict) {
-                Text("Needs sync review", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
-                Row {
-                    TextButton(onClick = { onResolveConflict(task, true) }) { Text("Keep mine") }
-                    TextButton(onClick = { onResolveConflict(task, false) }) { Text("Use cloud") }
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Checkbox(checked = task.isDone, onCheckedChange = { onToggle(task) })
+            Column(modifier = Modifier.weight(1f).padding(start = 8.dp)) {
+                Text(task.title, fontWeight = FontWeight.Medium)
+                val detail = listOfNotNull(task.dueTime?.take(5), task.frequency.takeIf { it != "once" }).joinToString(" · ")
+                if (detail.isNotEmpty()) {
+                    Text(
+                        detail,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (task.pending) {
+                    Text(
+                        "Saved on phone",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (task.conflict) {
+                    Text("Needs sync review", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
                 }
             }
+            TextButton(onClick = onEdit) { Text("Edit") }
         }
-        TextButton(onClick = onEdit) { Text("Edit") }
+        if (task.conflict) {
+            TextButton(onClick = { onResolveConflict(task, true) }, modifier = Modifier.fillMaxWidth()) { Text("Keep mine") }
+            Spacer(Modifier.height(8.dp))
+            TextButton(onClick = { onResolveConflict(task, false) }, modifier = Modifier.fillMaxWidth()) { Text("Use cloud") }
+        }
     }
 }
 
@@ -285,8 +288,11 @@ private fun ReviewTask(
     var note by remember(task.id, task.reviewNote) { mutableStateOf(task.reviewNote.orEmpty()) }
     Spacer(Modifier.height(12.dp))
     Text(task.title, fontWeight = FontWeight.Medium)
+    Spacer(Modifier.height(8.dp))
     OutlinedTextField(reason, { reason = it.take(240) }, label = { Text("Why wasn't this done?") }, modifier = Modifier.fillMaxWidth())
+    Spacer(Modifier.height(8.dp))
     OutlinedTextField(note, { note = it.take(2000) }, label = { Text("Note (optional)") }, modifier = Modifier.fillMaxWidth())
+    Spacer(Modifier.height(8.dp))
     TextButton(onClick = { onSave(task, reason, note) }, enabled = reason.isNotBlank()) { Text("Save reason") }
 }
 
@@ -311,19 +317,26 @@ private fun TaskEditor(
             Text(if (optionsExpanded) "Fewer options" else "Date, time and repeat")
         }
         if (optionsExpanded) {
+            Spacer(Modifier.height(8.dp))
             Text("Date", style = MaterialTheme.typography.labelLarge)
+            Spacer(Modifier.height(8.dp))
             CalendarPickerButton(date = date, onDateSelected = { date = it }, modifier = Modifier.fillMaxWidth())
+            Spacer(Modifier.height(16.dp))
             Text("Time (optional)", style = MaterialTheme.typography.labelLarge)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                ClockPickerButton(time = time, onTimeSelected = { time = it })
-                if (time != null) TextButton(onClick = { time = null }) { Text("Clear time") }
+            Spacer(Modifier.height(8.dp))
+            ClockPickerButton(time = time, onTimeSelected = { time = it }, modifier = Modifier.fillMaxWidth())
+            if (time != null) {
+                Spacer(Modifier.height(8.dp))
+                TextButton(onClick = { time = null }, modifier = Modifier.fillMaxWidth()) { Text("Clear time") }
             }
-            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Spacer(Modifier.height(16.dp))
+            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 frequencies.forEach { choice ->
                     FilterChip(selected = frequency == choice, onClick = { frequency = choice }, label = { Text(choice) })
                 }
             }
         }
+        Spacer(Modifier.height(16.dp))
         Button(
             onClick = {
                 onSubmit(title.trim(), date.toString(), time?.toString(), frequency)

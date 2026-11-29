@@ -130,10 +130,10 @@ fun HabitsScreen(
             Spacer(Modifier.height(28.dp))
             Text("Habits", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold)
             Text("Show up for what you want to build or leave behind.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(16.dp))
             Button(onClick = { creating = true }, modifier = Modifier.fillMaxWidth()) { Text("Create a habit") }
             if (message != null) Text(requireNotNull(message), color = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(16.dp))
             val active = habits.filter { it.archivedAt == null }
             if (active.isEmpty()) Text("No active habits yet. Start with one small action.")
             active.forEach { habit ->
@@ -272,30 +272,32 @@ private fun HabitDetail(
     val scheduled = isHabitScheduled(habit, day)
     var outcome by remember(habit.id, day, entry?.updatedAt) { mutableStateOf(entry?.succeeded) }
     var note by remember(habit.id, day, entry?.updatedAt) { mutableStateOf(entry?.note.orEmpty()) }
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
-        Spacer(Modifier.height(16.dp))
-        TextButton(onClick = onBack) { Text("← $backLabel") }
-        Text(habit.title, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold)
-        Text(if (habit.kind == "quit") "A habit to leave" else "A habit to build", color = MaterialTheme.colorScheme.primary)
-        if (habit.cue.isNotBlank()) Text("Cue: ${habit.cue}")
-        Text("Scheduled: ${scheduleLabel(habit.daysMask)}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row {
-            TextButton(onClick = onEdit) { Text("Edit habit") }
-            TextButton(onClick = onArchive) { Text(if (habit.archivedAt == null) "Archive" else "Restore") }
-        }
-        if (habit.conflict) {
-            Text("Habit needs sync review", color = MaterialTheme.colorScheme.error)
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp)) {
+            Spacer(Modifier.height(16.dp))
+            TextButton(onClick = onBack) { Text("← $backLabel") }
+            Text(habit.title, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold)
+            Text(if (habit.kind == "quit") "A habit to leave" else "A habit to build", color = MaterialTheme.colorScheme.primary)
+            if (habit.cue.isNotBlank()) Text("Cue: ${habit.cue}")
+            Text("Scheduled: ${scheduleLabel(habit.daysMask)}", color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row {
-                TextButton(onClick = { onResolveHabit(true) }) { Text("Keep mine") }
-                TextButton(onClick = { onResolveHabit(false) }) { Text("Use cloud") }
+                TextButton(onClick = onEdit) { Text("Edit habit") }
+                TextButton(onClick = onArchive) { Text(if (habit.archivedAt == null) "Archive" else "Restore") }
             }
+            if (habit.conflict) {
+                Text("Habit needs sync review", color = MaterialTheme.colorScheme.error)
+                Row {
+                    TextButton(onClick = { onResolveHabit(true) }) { Text("Keep mine") }
+                    TextButton(onClick = { onResolveHabit(false) }) { Text("Use cloud") }
+                }
+            }
+            if (message != null) Text(message, color = MaterialTheme.colorScheme.primary)
+            HorizontalDivider()
+            Spacer(Modifier.height(16.dp))
+            Text("Last four weeks", style = MaterialTheme.typography.titleMedium)
+            Text("Tap a day to view or correct its check-in.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(8.dp))
         }
-        if (message != null) Text(message, color = MaterialTheme.colorScheme.primary)
-        HorizontalDivider()
-        Spacer(Modifier.height(18.dp))
-        Text("Last four weeks", style = MaterialTheme.typography.titleMedium)
-        Text("Tap a day to view or correct its check-in.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(8.dp))
         ActivityCalendar(
             today = today,
             selectedDate = day,
@@ -310,60 +312,62 @@ private fun HabitDetail(
             },
             onSelect = { dayText = it.toString() },
         )
-        Spacer(Modifier.height(18.dp))
-        Text("Daily check-in", style = MaterialTheme.typography.titleLarge)
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            IconButton(onClick = { dayText = day.minusDays(1).toString() }) {
-                Icon(Icons.Filled.KeyboardArrowLeft, contentDescription = "Previous day")
-            }
-            CalendarPickerButton(
-                date = day,
-                onDateSelected = { dayText = it.toString() },
-                maxDate = today,
-                modifier = Modifier.weight(1f),
-            )
-            IconButton(onClick = { dayText = day.plusDays(1).toString() }, enabled = day < today) {
-                Icon(Icons.Filled.KeyboardArrowRight, contentDescription = "Next day")
-            }
-        }
-        if (!scheduled && entry == null) {
-            Text("Not scheduled on this day.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = outcome == true,
-                    onClick = { outcome = true },
-                    label = { Text(if (habit.kind == "quit") "Stayed away" else "Done") },
+        Column(modifier = Modifier.padding(horizontal = 12.dp)) {
+            Spacer(Modifier.height(16.dp))
+            Text("Daily check-in", style = MaterialTheme.typography.titleLarge)
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                IconButton(onClick = { dayText = day.minusDays(1).toString() }) {
+                    Icon(Icons.Filled.KeyboardArrowLeft, contentDescription = "Previous day")
+                }
+                CalendarPickerButton(
+                    date = day,
+                    onDateSelected = { dayText = it.toString() },
+                    maxDate = today,
+                    modifier = Modifier.weight(1f),
                 )
-                FilterChip(
-                    selected = outcome == false,
-                    onClick = { outcome = false },
-                    label = { Text(if (habit.kind == "quit") "Slipped" else "Missed") },
-                )
-            }
-            OutlinedTextField(
-                note,
-                { note = it.take(1000) },
-                label = { Text("What helped or got in the way? (optional)") },
-                modifier = Modifier.fillMaxWidth(),
-                minLines = 2,
-            )
-            Spacer(Modifier.height(10.dp))
-            Button(
-                onClick = { outcome?.let { onCheckIn(day.toString(), it, note) } },
-                enabled = outcome != null,
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text(if (entry == null) "Save check-in" else "Update check-in") }
-            if (entry?.pending == true) Text("Saved on phone", style = MaterialTheme.typography.labelSmall)
-            if (entry?.conflict == true) {
-                Text("Check-in needs sync review", color = MaterialTheme.colorScheme.error)
-                Row {
-                    TextButton(onClick = { onResolve(entry, true) }) { Text("Keep mine") }
-                    TextButton(onClick = { onResolve(entry, false) }) { Text("Use cloud") }
+                IconButton(onClick = { dayText = day.plusDays(1).toString() }, enabled = day < today) {
+                    Icon(Icons.Filled.KeyboardArrowRight, contentDescription = "Next day")
                 }
             }
+            if (!scheduled && entry == null) {
+                Text("Not scheduled on this day.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = outcome == true,
+                        onClick = { outcome = true },
+                        label = { Text(if (habit.kind == "quit") "Stayed away" else "Done") },
+                    )
+                    FilterChip(
+                        selected = outcome == false,
+                        onClick = { outcome = false },
+                        label = { Text(if (habit.kind == "quit") "Slipped" else "Missed") },
+                    )
+                }
+                OutlinedTextField(
+                    note,
+                    { note = it.take(1000) },
+                    label = { Text("What helped or got in the way? (optional)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2,
+                )
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    onClick = { outcome?.let { onCheckIn(day.toString(), it, note) } },
+                    enabled = outcome != null,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(if (entry == null) "Save check-in" else "Update check-in") }
+                if (entry?.pending == true) Text("Saved on phone", style = MaterialTheme.typography.labelSmall)
+                if (entry?.conflict == true) {
+                    Text("Check-in needs sync review", color = MaterialTheme.colorScheme.error)
+                    Row {
+                        TextButton(onClick = { onResolve(entry, true) }) { Text("Keep mine") }
+                        TextButton(onClick = { onResolve(entry, false) }) { Text("Use cloud") }
+                    }
+                }
+            }
+            Spacer(Modifier.height(24.dp))
         }
-        Spacer(Modifier.height(24.dp))
     }
 }
 

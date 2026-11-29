@@ -5,8 +5,10 @@ package com.cibi.task.ui
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -149,7 +151,8 @@ private fun SettingsScreen(
 ) {
     var confirmDelete by remember { mutableStateOf(false) }
     var confirmation by remember { mutableStateOf("") }
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)) {
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+        Spacer(Modifier.height(28.dp))
         Text("Settings", style = MaterialTheme.typography.headlineLarge)
         Text("Your space, your records.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (message != null) Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -176,6 +179,7 @@ private fun SettingsScreen(
                 )
             }
         }
+        Spacer(Modifier.height(28.dp))
     }
     if (confirmDelete) {
         AlertDialog(

@@ -64,7 +64,7 @@ fun HabitEditorDialog(
                 CalendarPickerButton(date = startDate, onDateSelected = { startDate = it }, modifier = Modifier.fillMaxWidth())
                 Text("Days to check in")
                 listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").chunked(3).forEachIndexed { rowIndex, days ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         days.forEachIndexed { index, day ->
                             val bit = 1 shl (rowIndex * 3 + index)
                             FilterChip(

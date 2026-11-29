@@ -52,7 +52,7 @@ fun CalendarPickerButton(
         },
         modifier = modifier,
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(Icons.Filled.DateRange, contentDescription = null)
             Text(label)
         }
@@ -82,7 +82,7 @@ fun ClockPickerButton(
         },
         modifier = modifier,
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(Icons.Filled.AccessTime, contentDescription = null)
             Text(time?.format(displayFormat) ?: "Set time")
         }

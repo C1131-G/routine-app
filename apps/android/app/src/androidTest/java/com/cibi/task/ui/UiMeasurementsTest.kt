@@ -1,0 +1,256 @@
+package com.cibi.task.ui
+
+import android.content.Context
+import android.graphics.Bitmap
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodes
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.cibi.task.data.DailyReview
+import com.cibi.task.data.HabitCheckin
+import com.cibi.task.data.HabitEntity
+import com.cibi.task.data.HabitRepository
+import com.cibi.task.data.RoutineDatabase
+import com.cibi.task.data.TaskEntity
+import com.cibi.task.data.WeeklyReview
+import com.cibi.task.data.WeeklyReviewRepository
+import io.github.jan.supabase.createSupabaseClient
+import io.github.jan.supabase.postgrest.Postgrest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertNotNull
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.io.FileOutputStream
+import java.time.LocalDate
+import java.time.temporal.TemporalAdjusters
+
+/** Manual viewport evidence. Run only with -Pandroid.testInstrumentationRunnerArguments.uiAudit=true. */
+@RunWith(AndroidJUnit4::class)
+class UiMeasurementsTest {
+    @get:Rule val composeRule = createComposeRule()
+
+    @Test
+    fun captureRequestedScreens() {
+        val args = InstrumentationRegistry.getArguments()
+        assumeTrue("UI audit is manual only", args.getString("uiAudit") == "true")
+        val profile = args.getString("uiAuditDevice") ?: "phone"
+        require(profile == "phone" || profile == "tablet")
+
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val output = File(requireNotNull(context.getExternalFilesDir(null)), "ui-audit/$profile")
+        check(output.mkdirs() || output.isDirectory)
+        val owner = "ui-audit-owner"
+        val today = LocalDate.now()
+        val now = "${today}T09:00:00Z"
+        val database = Room.inMemoryDatabaseBuilder(context, RoutineDatabase::class.java).build()
+        val client = createSupabaseClient("https://example.supabase.co", "ui-audit") { install(Postgrest) }
+
+        try {
+            runBlocking {
+                database.tasks().upsert(
+                    TaskEntity(
+                        "task-open",
+                        owner,
+                        "Plan tomorrow's most important work and review the notes",
+                        false,
+                        now,
+                        pending = true,
+                        conflict = true,
+                        plannedDate = today.toString(),
+                        dueTime = "09:30",
+                        frequency = "daily",
+                    ),
+                )
+                database.tasks().upsert(
+                    TaskEntity("task-done", owner, "Morning walk", true, now, plannedDate = today.toString(), dueTime = "07:00"),
+                )
+                database.habits().upsert(
+                    HabitEntity(
+                        "habit-build",
+                        owner,
+                        "Read after breakfast",
+                        "build",
+                        "After breakfast",
+                        127,
+                        today.minusDays(21).toString(),
+                        updatedAt = now,
+                    ),
+                )
+                database.habits().upsert(
+                    HabitEntity(
+                        "habit-quit",
+                        owner,
+                        "Avoid sweets",
+                        "quit",
+                        "After dinner",
+                        127,
+                        today.minusDays(21).toString(),
+                        updatedAt = "${today}T08:00:00Z",
+                    ),
+                )
+                database.habitCheckins().upsert(
+                    HabitCheckin("checkin-today", owner, "habit-build", today.toString(), true, "Ten minutes", now),
+                )
+                database.reviews().upsert(
+                    DailyReview("review-last-week", owner, today.minusDays(7).toString(), "Kept the plan small", now),
+                )
+                database.weeklyReviews().upsert(
+                    WeeklyReview(
+                        "weekly-current",
+                        owner,
+                        today.with(TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY)).toString(),
+                        "Made progress",
+                        "Plan earlier",
+                        now,
+                    ),
+                )
+            }
+
+            // No repository mutation or sync callback is invoked by the navigation below.
+            val habits = HabitRepository(database.habits(), database.habitCheckins(), client) {}
+            val weekly = WeeklyReviewRepository(database.weeklyReviews(), client) {}
+            val screen = mutableStateOf("home")
+            composeRule.setContent {
+                RoutineScreen(
+                    configured = screen.value != "unconfigured",
+                    loading = screen.value == "loading",
+                    busy = false,
+                    ownerId = if (screen.value in setOf("home", "empty", "locked")) owner else null,
+                    locked = screen.value == "locked",
+                    unlockRetryAvailable = screen.value == "locked",
+                    message = if (screen.value == "login-error") "Check your email and password." else null,
+                    tasks = if (screen.value == "empty") flowOf(emptyList()) else database.tasks().observeActive(owner),
+                    reviews = database.reviews().observe(owner),
+                    habitRepository = habits,
+                    weeklyReviewRepository = weekly,
+                    onSignIn = { _, _ -> },
+                    onUnlock = {},
+                    onAddTask = { _, _, _, _ -> },
+                    onEditTask = { _, _, _, _, _ -> },
+                    onReviewDetail = { _, _, _ -> },
+                    onCompleteReview = { _, _ -> },
+                    onToggleTask = {},
+                    onResolveConflict = { _, _ -> },
+                    onSync = {},
+                    onSignOut = {},
+                    onExport = {},
+                    onDeleteData = {},
+                )
+            }
+
+            capture(output, "today")
+            composeRule.onAllNodes(hasText("Edit") and hasClickAction()).onFirst().performClick()
+            capture(output, "task-edit")
+            composeRule.onNodeWithText("Close").performClick()
+            composeRule.onNodeWithText("Review this day").performScrollTo().performClick()
+            capture(output, "daily-review")
+
+            composeRule.onAllNodes(hasText("Habits") and hasClickAction()).onFirst().performClick()
+            capture(output, "habits-list")
+            composeRule.onNodeWithText("Create a habit").performClick()
+            capture(output, "habits-editor")
+            composeRule.onNodeWithText("Cancel").performClick()
+            composeRule.onAllNodes(hasText("Details") and hasClickAction()).onFirst().performClick()
+            capture(output, "habits-detail")
+            composeRule.onNodeWithText("Edit habit").performClick()
+            capture(output, "habits-edit")
+            composeRule.onNodeWithText("Cancel").performClick()
+            composeRule.onNodeWithText("← Habits").performClick()
+
+            composeRule.onAllNodes(hasText("Progress") and hasClickAction()).onFirst().performClick()
+            capture(output, "progress")
+            composeRule.onNodeWithText("Weekly review").performScrollTo()
+            capture(output, "progress-weekly")
+
+            composeRule.onAllNodes(hasText("Settings") and hasClickAction()).onFirst().performClick()
+            capture(output, "settings")
+            composeRule.onNodeWithText("Delete all Routine data").performClick()
+            capture(output, "settings-delete")
+
+            composeRule.runOnIdle { screen.value = "login" }
+            capture(output, "login")
+            composeRule.runOnIdle { screen.value = "login-error" }
+            capture(output, "login-error")
+            composeRule.runOnIdle { screen.value = "loading" }
+            capture(output, "loading")
+            composeRule.runOnIdle { screen.value = "locked" }
+            capture(output, "locked")
+            composeRule.runOnIdle { screen.value = "unconfigured" }
+            capture(output, "unconfigured")
+            composeRule.runOnIdle { screen.value = "empty" }
+            capture(output, "today-empty")
+        } finally {
+            database.close()
+        }
+    }
+
+    private fun capture(
+        output: File,
+        name: String,
+    ) {
+        composeRule.waitForIdle()
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val bitmap = instrumentation.uiAutomation.takeScreenshot()
+        assertNotNull("Could not capture $name", bitmap)
+        FileOutputStream(File(output, "$name.png")).use { stream ->
+            requireNotNull(bitmap).compress(Bitmap.CompressFormat.PNG, 100, stream)
+        }
+        bitmap?.recycle()
+
+        val density = instrumentation.targetContext.resources.displayMetrics.density
+        val nodes = JSONArray()
+        composeRule.onAllNodes(hasClickAction()).fetchSemanticsNodes().forEach { node ->
+            val bounds = node.boundsInWindow
+            val label = node.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text }
+            val description = node.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString(" ")
+            nodes.put(
+                JSONObject()
+                    .put("id", node.id)
+                    .put("label", label ?: description ?: "")
+                    .put("text", label ?: "")
+                    .put("contentDescription", description ?: "")
+                    .put("role", node.config.getOrNull(SemanticsProperties.Role)?.toString() ?: "")
+                    .put("enabled", node.config.getOrNull(SemanticsProperties.Disabled) == null)
+                    .put("boundsPx", rect(bounds.left, bounds.top, bounds.right, bounds.bottom))
+                    .put("boundsDp", rect(bounds.left / density, bounds.top / density, bounds.right / density, bounds.bottom / density)),
+            )
+        }
+        val report =
+            JSONObject()
+                .put("screen", name)
+                .put("density", density)
+                .put("coordinateSpace", "boundsInWindow; pixels and dp relative to each Compose window")
+                .put("clickableNodes", nodes)
+        File(output, "$name.json").writeText(report.toString(2))
+    }
+
+    private fun rect(
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+    ) = JSONObject()
+        .put("left", left)
+        .put("top", top)
+        .put("right", right)
+        .put("bottom", bottom)
+        .put("width", right - left)
+        .put("height", bottom - top)
+}
