@@ -48,6 +48,7 @@ Open `apps/android` in Android Studio to run on an emulator or connected Android
 - `pnpm check`: run all four checks in order
 
 GitHub Actions runs `pnpm check` on pushes and pull requests, and uploads the debug APK when checks pass. The CI job installs Android SDK Platform 36 and Build Tools 35.0.0.
+It also runs a device test on an Android emulator to confirm pending offline tasks survive closing and reopening the Room database.
 
 ## Layout
 
