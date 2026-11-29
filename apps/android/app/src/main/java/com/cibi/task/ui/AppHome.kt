@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.cibi.task.data.DailyReview
 import com.cibi.task.data.HabitRepository
+import com.cibi.task.data.ReadingRepository
 import com.cibi.task.data.TaskEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -29,6 +30,7 @@ fun AppHome(
     taskFlow: Flow<List<TaskEntity>>,
     reviewFlow: Flow<List<DailyReview>>,
     habits: HabitRepository,
+    reading: ReadingRepository,
     message: String?,
     onAddTask: (String, String, String?, String) -> Unit,
     onEditTask: (TaskEntity, String, String, String?, String) -> Unit,
@@ -40,7 +42,7 @@ fun AppHome(
     onSignOut: () -> Unit,
 ) {
     var tab by remember { mutableStateOf(0) }
-    val tabs = listOf("Today", "Habits", "Settings")
+    val tabs = listOf("Today", "Habits", "Library", "Progress", "Settings")
     Scaffold(
         bottomBar = {
             NavigationBar {
@@ -48,7 +50,7 @@ fun AppHome(
                     NavigationBarItem(
                         selected = tab == index,
                         onClick = { tab = index },
-                        icon = { Text(listOf("◉", "✦", "⚙")[index]) },
+                        icon = { Text(listOf("◉", "✦", "▤", "◔", "⚙")[index]) },
                         label = { Text(title) },
                     )
                 }
@@ -72,6 +74,8 @@ fun AppHome(
                         onSignOut,
                     )
                 1 -> HabitsScreen(ownerId, habits)
+                2 -> LibraryScreen(ownerId, reading)
+                3 -> ProgressScreen(ownerId, taskFlow, reviewFlow, habits, reading)
                 else -> SettingsScreen(message, onSync, onSignOut)
             }
         }
@@ -86,7 +90,7 @@ private fun SettingsScreen(
 ) {
     Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
         Text("Settings", style = MaterialTheme.typography.headlineLarge)
-        Text("Your plans and habits are saved on this phone and synced when connected.")
+        Text("Your plans, habits, and reading are saved on this phone and synced when connected.")
         if (message != null) Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
         TextButton(onClick = onSync) { Text("Sync now") }
         TextButton(onClick = onSignOut) { Text("Sign out") }

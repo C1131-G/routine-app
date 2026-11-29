@@ -5,7 +5,14 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [TaskEntity::class, DailyReview::class, HabitEntity::class, HabitCheckin::class], version = 3, exportSchema = true)
+@Database(
+    entities = [
+        TaskEntity::class, DailyReview::class, HabitEntity::class, HabitCheckin::class,
+        BookEntity::class, ReadingEntry::class, WeeklyReview::class,
+    ],
+    version = 4,
+    exportSchema = true,
+)
 abstract class RoutineDatabase : RoomDatabase() {
     abstract fun tasks(): TaskDao
 
@@ -14,6 +21,12 @@ abstract class RoutineDatabase : RoomDatabase() {
     abstract fun habits(): HabitDao
 
     abstract fun habitCheckins(): HabitCheckinDao
+
+    abstract fun books(): BookDao
+
+    abstract fun readingEntries(): ReadingEntryDao
+
+    abstract fun weeklyReviews(): WeeklyReviewDao
 }
 
 val MIGRATION_1_2 =
@@ -29,6 +42,27 @@ val MIGRATION_1_2 =
             db.execSQL(
                 "CREATE TABLE IF NOT EXISTS daily_reviews (id TEXT NOT NULL PRIMARY KEY, ownerId TEXT NOT NULL, " +
                     "reviewDate TEXT NOT NULL, note TEXT NOT NULL, updatedAt TEXT NOT NULL, pending INTEGER NOT NULL, lastSyncedAt TEXT)",
+            )
+        }
+    }
+
+val MIGRATION_3_4 =
+    object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS books (id TEXT NOT NULL PRIMARY KEY, ownerId TEXT NOT NULL, " +
+                    "title TEXT NOT NULL, author TEXT NOT NULL, totalPages INTEGER, status TEXT NOT NULL, " +
+                    "updatedAt TEXT NOT NULL, pending INTEGER NOT NULL, conflict INTEGER NOT NULL, lastSyncedAt TEXT)",
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS reading_entries (id TEXT NOT NULL PRIMARY KEY, ownerId TEXT NOT NULL, " +
+                    "bookId TEXT NOT NULL, entryDate TEXT NOT NULL, pagesRead INTEGER NOT NULL, learned TEXT NOT NULL, " +
+                    "updatedAt TEXT NOT NULL, pending INTEGER NOT NULL, conflict INTEGER NOT NULL, lastSyncedAt TEXT)",
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS weekly_reviews (id TEXT NOT NULL PRIMARY KEY, ownerId TEXT NOT NULL, " +
+                    "weekStart TEXT NOT NULL, worked TEXT NOT NULL, adjust TEXT NOT NULL, updatedAt TEXT NOT NULL, " +
+                    "pending INTEGER NOT NULL, conflict INTEGER NOT NULL, lastSyncedAt TEXT)",
             )
         }
     }
