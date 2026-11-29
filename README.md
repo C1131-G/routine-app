@@ -19,7 +19,7 @@ pnpm check
 
 ## Supabase setup
 
-Phase 1 uses a private Supabase project and a single account created in the Supabase dashboard. In **Authentication → Users**, add that account and confirm its email. The Android app only offers sign in; it has no signup or password reset flow.
+Routine uses a private Supabase project and a single account created in the Supabase dashboard. In **Authentication → Users**, add that account and confirm its email. The Android app only offers sign in; it has no signup or password reset flow.
 
 Apply the SQL in `supabase/migrations` to the project with the Supabase CLI, or run the migration in the dashboard SQL editor. The `tasks` table enables row level security and restricts every operation to the signed-in user. Never place a service role key in the app.
 
@@ -33,6 +33,12 @@ ROUTINE_SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
 Use the project URL and publishable key from **Project Settings → API Keys**. These values are embedded in the APK; the publishable key is intended to be public. The app shows a setup message when either value is missing. Set both as GitHub Actions repository variables with the names above to produce a usable CI APK.
 
 The app saves tasks in Room first and queues network-constrained WorkManager sync. It restores the signed-in session, then asks for a biometric or phone screen lock when returning after five minutes. Sign out is held while local edits are unsynced.
+
+## Daily planning
+
+Pick a date with Previous, Today, or Next. Add tasks with a local time and a repeat schedule (once, daily, weekdays, or weekly). Edit tasks to change their date, time, and schedule. In the evening, open Review this day and save a reason for every unfinished task. Finish review to save the daily note and prepare tomorrow's plan. The app opens yesterday's unfinished review when you return the next day. Completed repeats create a new task for the next scheduled day; unfinished one-time tasks carry forward. Reviews and task changes are saved on the phone before background sync.
+
+The Phase 2 SQL migration adds task planning fields and a private `daily_reviews` table. Android Room migrates the Phase 1 task database in place.
 
 The debug APK is written to `apps/android/app/build/outputs/apk/debug/`.
 

@@ -1,0 +1,298 @@
+@file:Suppress("ktlint:standard:function-naming")
+
+package com.cibi.task.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.cibi.task.data.DailyReview
+import com.cibi.task.data.TaskEntity
+import kotlinx.coroutines.flow.Flow
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+
+private val frequencies = listOf("once", "daily", "weekdays", "weekly")
+
+@Composable
+fun PlanningScreen(
+    taskFlow: Flow<List<TaskEntity>>,
+    reviewFlow: Flow<List<DailyReview>>,
+    message: String?,
+    onAddTask: (String, String, String?, String) -> Unit,
+    onEditTask: (TaskEntity, String, String, String?, String) -> Unit,
+    onReviewDetail: (TaskEntity, String, String) -> Unit,
+    onCompleteReview: (String, String) -> Unit,
+    onToggleTask: (TaskEntity) -> Unit,
+    onResolveConflict: (TaskEntity, Boolean) -> Unit,
+    onSync: () -> Unit,
+    onSignOut: () -> Unit,
+) {
+    val allTasks by taskFlow.collectAsState(initial = emptyList())
+    val reviews by reviewFlow.collectAsState(initial = emptyList())
+    val today = remember { LocalDate.now() }
+    var selected by remember { mutableStateOf(today) }
+    var reviewMode by remember { mutableStateOf(false) }
+    var prompted by remember { mutableStateOf(false) }
+    var reviewNote by remember { mutableStateOf("") }
+    var editing by remember { mutableStateOf<TaskEntity?>(null) }
+    val tasks =
+        allTasks
+            .filter { it.plannedDate == selected.toString() }
+            .sortedWith(compareBy<TaskEntity> { it.dueTime == null }.thenBy { it.dueTime }.thenBy { it.updatedAt })
+    val reviewed = reviews.any { it.reviewDate == selected.toString() }
+
+    LaunchedEffect(selected, reviewed) {
+        reviewNote = reviews.firstOrNull { it.reviewDate == selected.toString() }?.note.orEmpty()
+    }
+
+    LaunchedEffect(allTasks, reviews) {
+        val yesterday = today.minusDays(1)
+        if (!prompted &&
+            allTasks.any { it.plannedDate == yesterday.toString() } &&
+            reviews.none { it.reviewDate == yesterday.toString() }
+        ) {
+            selected = yesterday
+            reviewMode = true
+            prompted = true
+        }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+    ) {
+        Spacer(Modifier.height(28.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Text(
+                "Routine",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onSync) { Text("Sync") }
+        }
+        Text(
+            if (selected == today) {
+                "Today"
+            } else if (selected == today.plusDays(1)) {
+                "Tomorrow"
+            } else {
+                selected.toString()
+            },
+            style = MaterialTheme.typography.headlineLarge,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Text(selected.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = {
+                selected = selected.minusDays(1)
+                reviewMode = false
+            }) { Text("Previous") }
+            OutlinedButton(onClick = {
+                selected = today
+                reviewMode = false
+            }) { Text("Today") }
+            OutlinedButton(onClick = {
+                selected = selected.plusDays(1)
+                reviewMode = false
+            }) { Text("Next") }
+        }
+        if (message != null) Text(message, color = MaterialTheme.colorScheme.error)
+        Spacer(Modifier.height(22.dp))
+        Text("Your plan", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        Text("${tasks.count { it.isDone }} of ${tasks.size} completed", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (tasks.isEmpty()) {
+            Spacer(Modifier.height(14.dp))
+            Text("Nothing planned yet. Add the first thing you want to do.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        tasks.forEach { task ->
+            TaskRow(task, onToggleTask, onResolveConflict, onEdit = { editing = task })
+            HorizontalDivider()
+        }
+        Spacer(Modifier.height(20.dp))
+        TaskEditor(
+            key = "new-$selected",
+            initialTitle = "",
+            initialDate = selected.toString(),
+            initialTime = null,
+            initialFrequency = "once",
+            submitLabel = "Add to plan",
+            onSubmit = { title, day, time, frequency -> onAddTask(title, day, time, frequency) },
+        )
+        Spacer(Modifier.height(28.dp))
+        if (selected <= today) {
+            OutlinedButton(onClick = { reviewMode = !reviewMode }, modifier = Modifier.fillMaxWidth()) {
+                Text(if (reviewed) "View daily review" else "Review this day")
+            }
+            if (reviewMode) {
+                Spacer(Modifier.height(12.dp))
+                Text("Evening review", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                Text("For anything unfinished, note why before closing the day.")
+                tasks.filterNot { it.isDone }.forEach { task ->
+                    ReviewTask(task, onReviewDetail)
+                }
+                OutlinedTextField(
+                    value = reviewNote,
+                    onValueChange = { reviewNote = it.take(2000) },
+                    label = { Text("What did you learn today? (optional)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2,
+                )
+                Spacer(Modifier.height(10.dp))
+                Button(
+                    onClick = { onCompleteReview(selected.toString(), reviewNote) },
+                    enabled = tasks.none { !it.isDone && it.incompleteReason.isNullOrBlank() },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(if (reviewed) "Update review and tomorrow's plan" else "Finish review and plan tomorrow") }
+                if (reviewed) Text("Review saved", color = MaterialTheme.colorScheme.primary)
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+        TextButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth()) { Text("Sign out") }
+        Spacer(Modifier.height(24.dp))
+    }
+    editing?.let { task ->
+        AlertDialog(
+            onDismissRequest = { editing = null },
+            title = { Text("Edit task") },
+            text = {
+                TaskEditor(
+                    key = task.id,
+                    initialTitle = task.title,
+                    initialDate = task.plannedDate ?: selected.toString(),
+                    initialTime = task.dueTime,
+                    initialFrequency = task.frequency,
+                    submitLabel = "Save changes",
+                    onSubmit = { title, day, time, frequency ->
+                        onEditTask(task, title, day, time, frequency)
+                        editing = null
+                    },
+                )
+            },
+            confirmButton = { TextButton(onClick = { editing = null }) { Text("Close") } },
+        )
+    }
+}
+
+@Composable
+private fun TaskRow(
+    task: TaskEntity,
+    onToggle: (TaskEntity) -> Unit,
+    onResolveConflict: (TaskEntity, Boolean) -> Unit,
+    onEdit: () -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
+        Checkbox(checked = task.isDone, onCheckedChange = { onToggle(task) })
+        Column(modifier = Modifier.weight(1f).padding(start = 8.dp)) {
+            Text(task.title, fontWeight = FontWeight.Medium)
+            val detail = listOfNotNull(task.dueTime?.take(5), task.frequency.takeIf { it != "once" }).joinToString(" · ")
+            if (detail.isNotEmpty()) {
+                Text(
+                    detail,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (task.pending) {
+                Text(
+                    "Saved on phone",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (task.conflict) {
+                Text("Needs sync review", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                Row {
+                    TextButton(onClick = { onResolveConflict(task, true) }) { Text("Keep mine") }
+                    TextButton(onClick = { onResolveConflict(task, false) }) { Text("Use cloud") }
+                }
+            }
+        }
+        TextButton(onClick = onEdit) { Text("Edit") }
+    }
+}
+
+@Composable
+private fun ReviewTask(
+    task: TaskEntity,
+    onSave: (TaskEntity, String, String) -> Unit,
+) {
+    var reason by remember(task.id, task.incompleteReason) { mutableStateOf(task.incompleteReason.orEmpty()) }
+    var note by remember(task.id, task.reviewNote) { mutableStateOf(task.reviewNote.orEmpty()) }
+    Spacer(Modifier.height(12.dp))
+    Text(task.title, fontWeight = FontWeight.Medium)
+    OutlinedTextField(reason, { reason = it.take(240) }, label = { Text("Why wasn't this done?") }, modifier = Modifier.fillMaxWidth())
+    OutlinedTextField(note, { note = it.take(2000) }, label = { Text("Note (optional)") }, modifier = Modifier.fillMaxWidth())
+    TextButton(onClick = { onSave(task, reason, note) }, enabled = reason.isNotBlank()) { Text("Save reason") }
+}
+
+@Composable
+private fun TaskEditor(
+    key: String,
+    initialTitle: String,
+    initialDate: String,
+    initialTime: String?,
+    initialFrequency: String,
+    submitLabel: String,
+    onSubmit: (String, String, String?, String) -> Unit,
+) {
+    var title by remember(key) { mutableStateOf(initialTitle) }
+    var date by remember(key) { mutableStateOf(initialDate) }
+    var time by remember(key) { mutableStateOf(initialTime?.take(5).orEmpty()) }
+    var frequency by remember(key) { mutableStateOf(initialFrequency) }
+    val validDate = runCatching { LocalDate.parse(date) }.isSuccess
+    val validTime = time.isBlank() || runCatching { LocalTime.parse(time) }.isSuccess
+    Column {
+        OutlinedTextField(title, { title = it.take(240) }, label = { Text("Task") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(date, {
+                date = it.take(10)
+            }, label = { Text("Date YYYY-MM-DD") }, modifier = Modifier.weight(1f), singleLine = true, isError = !validDate)
+            OutlinedTextField(time, {
+                time = it.take(5)
+            }, label = { Text("Time HH:mm") }, modifier = Modifier.weight(0.7f), singleLine = true, isError = !validTime)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            frequencies.forEach { choice ->
+                FilterChip(selected = frequency == choice, onClick = { frequency = choice }, label = { Text(choice) })
+            }
+        }
+        Button(
+            onClick = {
+                onSubmit(title.trim(), date, time.ifBlank { null }, frequency)
+                title = ""
+            },
+            enabled = title.isNotBlank() && validDate && validTime,
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text(submitLabel) }
+    }
+}
