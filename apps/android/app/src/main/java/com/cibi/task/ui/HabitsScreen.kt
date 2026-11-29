@@ -54,7 +54,7 @@ fun HabitsScreen(
     var creating by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     val selected = habits.firstOrNull { it.id == selectedId }
-    val today = remember { LocalDate.now() }
+    val today by rememberLocalDate()
 
     if (selected != null) {
         HabitDetail(
