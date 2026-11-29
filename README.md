@@ -44,6 +44,10 @@ The Phase 2 SQL migration adds task planning fields and a private `daily_reviews
 
 The Habits tab tracks a behavior to build or leave. Each habit has a cue, start date, and selected weekdays. Check in explicitly as done or missed for a build habit, or stayed away or slipped for a leave habit. Optional notes record what helped or got in the way. Choose a previous day to add or correct a check-in; an unchecked day is left blank. Habits can be edited, archived, and restored without deleting their history. Changes are saved locally first and synced to Supabase in the background. The Phase 3 migration adds private `habits` and `habit_checkins` tables, while Android Room migrates existing Phase 2 data in place.
 
+## Reading and progress
+
+The Library tab records books, optional author and page count, and daily pages read with a note about what you learned. A day's reading entry can be corrected later. The Progress tab shows current and best streaks for reading, daily reviews, and each active habit. Habit streaks count successful scheduled check-ins; a blank day never counts as success. An unchecked current day does not break yesterday's streak. The weekly review shows task completions, habit check-ins, reading pages and days, daily reviews, and saved notes from that week. Save what worked and what to adjust next week; prior weeks remain editable. Phase 4 adds private Supabase tables for books, reading entries, and weekly reflections, plus a non-destructive Room migration.
+
 The debug APK is written to `apps/android/app/build/outputs/apk/debug/`.
 
 Open `apps/android` in Android Studio to run on an emulator or connected Android device. From the repository root, `pnpm --filter @task/android install:device` installs the debug build to a connected device.
