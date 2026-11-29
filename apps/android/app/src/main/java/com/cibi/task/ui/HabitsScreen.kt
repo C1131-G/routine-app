@@ -298,7 +298,7 @@ private fun HabitDetail(
         Spacer(Modifier.height(8.dp))
         ActivityCalendar(
             today = today,
-            selected = day,
+            selectedDate = day,
             stateFor = { date ->
                 val recorded = checkins.firstOrNull { it.checkinDate == date.toString() }
                 when {
