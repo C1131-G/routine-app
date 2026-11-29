@@ -5,6 +5,7 @@ import android.app.KeyguardManager
 import android.content.Context
 import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
@@ -39,6 +40,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         val client = app.supabase
         ownerId = preferences.getString("owner-id", null)
         locked = ownerId != null
@@ -89,6 +91,7 @@ class MainActivity : FragmentActivity() {
                 onUnlock = ::unlock,
                 onAddTask = ::addTask,
                 onToggleTask = ::toggleTask,
+                onResolveConflict = ::resolveConflict,
                 onSync = { app.tasks.scheduleSync() },
                 onSignOut = ::signOut,
             )
@@ -136,6 +139,20 @@ class MainActivity : FragmentActivity() {
 
     private fun toggleTask(task: TaskEntity) {
         lifecycleScope.launch { app.tasks.setDone(task, !task.isDone) }
+    }
+
+    private fun resolveConflict(
+        task: TaskEntity,
+        keepLocal: Boolean,
+    ) {
+        lifecycleScope.launch {
+            try {
+                app.tasks.resolveConflict(task, keepLocal)
+                message = null
+            } catch (_: Exception) {
+                message = "Connect to the internet to resolve this change."
+            }
+        }
     }
 
     private fun signOut() {

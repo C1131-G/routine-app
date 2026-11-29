@@ -55,6 +55,7 @@ fun RoutineScreen(
     onUnlock: () -> Unit,
     onAddTask: (String) -> Unit,
     onToggleTask: (TaskEntity) -> Unit,
+    onResolveConflict: (TaskEntity, Boolean) -> Unit,
     onSync: () -> Unit,
     onSignOut: () -> Unit,
 ) {
@@ -82,7 +83,7 @@ fun RoutineScreen(
                         action = "Unlock",
                         onAction = onUnlock,
                     )
-                else -> TaskHome(tasks, message, onAddTask, onToggleTask, onSync, onSignOut)
+                else -> TaskHome(tasks, message, onAddTask, onToggleTask, onResolveConflict, onSync, onSignOut)
             }
         }
     }
@@ -155,6 +156,7 @@ private fun TaskHome(
     message: String?,
     onAddTask: (String) -> Unit,
     onToggleTask: (TaskEntity) -> Unit,
+    onResolveConflict: (TaskEntity, Boolean) -> Unit,
     onSync: () -> Unit,
     onSignOut: () -> Unit,
 ) {
@@ -187,6 +189,10 @@ private fun TaskHome(
                         Text(task.title)
                         if (task.conflict) {
                             Text("Needs sync review", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                            Row {
+                                OutlinedButton(onClick = { onResolveConflict(task, true) }) { Text("Keep mine") }
+                                OutlinedButton(onClick = { onResolveConflict(task, false) }) { Text("Use cloud") }
+                            }
                         } else if (task.pending) {
                             Text(
                                 "Saved on phone",

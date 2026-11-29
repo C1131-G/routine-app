@@ -26,7 +26,7 @@ class TaskRepository(
         ownerId: String,
         title: String,
     ) {
-        val cleanTitle = title.trim()
+        val cleanTitle = title.trim().take(240)
         if (cleanTitle.isEmpty()) return
         dao.upsert(TaskEntity(UUID.randomUUID().toString(), ownerId, cleanTitle, false, now(), pending = true))
         scheduleSync()
@@ -43,6 +43,25 @@ class TaskRepository(
     suspend fun pendingCount(ownerId: String) = dao.pendingCount(ownerId)
 
     suspend fun clear() = dao.clear()
+
+    suspend fun resolveConflict(
+        task: TaskEntity,
+        keepLocal: Boolean,
+    ) {
+        val remote =
+            supabase
+                .from("tasks")
+                .select {
+                    filter { eq("id", task.id) }
+                }.decodeList<RemoteTask>()
+                .firstOrNull()
+        if (keepLocal) {
+            dao.upsert(task.copy(updatedAt = now(), lastSyncedAt = remote?.updatedAt, pending = true, conflict = false))
+            scheduleSync()
+        } else if (remote != null) {
+            dao.upsert(remote.toLocal())
+        }
+    }
 
     fun scheduleSync() {
         val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
