@@ -14,7 +14,7 @@ import java.util.UUID
 @RunWith(AndroidJUnit4::class)
 class OfflineTaskDatabaseTest {
     @Test
-    fun pendingTaskSurvivesDatabaseReopen() =
+    fun pendingTaskSurvivesDatabaseReopen() {
         runBlocking {
             val context = ApplicationProvider.getApplicationContext<Context>()
             val databaseName = "offline-test-${UUID.randomUUID()}.db"
@@ -43,4 +43,5 @@ class OfflineTaskDatabaseTest {
                 assertTrue(context.deleteDatabase(databaseName))
             }
         }
+    }
 }
