@@ -45,6 +45,7 @@ fun RoutineScreen(
     busy: Boolean,
     ownerId: String?,
     locked: Boolean,
+    unlockRetryAvailable: Boolean,
     message: String?,
     tasks: Flow<List<TaskEntity>>?,
     reviews: Flow<List<DailyReview>>?,
@@ -97,8 +98,8 @@ fun RoutineScreen(
                     CenterMessage(
                         "Welcome back",
                         message ?: "Unlock to continue with your plan.",
-                        action = "Unlock",
-                        onAction = onUnlock,
+                        action = if (unlockRetryAvailable) "Try again" else null,
+                        onAction = if (unlockRetryAvailable) onUnlock else null,
                     )
                 else ->
                     AppHome(

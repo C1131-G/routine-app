@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.work.WorkManager
 import com.cibi.task.data.TaskEntity
@@ -33,6 +34,8 @@ class MainActivity : FragmentActivity() {
     private var loading by mutableStateOf(true)
     private var busy by mutableStateOf(false)
     private var locked by mutableStateOf(false)
+    private var unlockRetryAvailable by mutableStateOf(false)
+    private var autoUnlockRequested = false
     private var message by mutableStateOf<String?>(null)
     private var signingIn = false
     private val app get() = application as RoutineApplication
@@ -40,7 +43,7 @@ class MainActivity : FragmentActivity() {
 
     private val credentialResult =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-            if (it.resultCode == Activity.RESULT_OK) unlockSucceeded()
+            if (it.resultCode == Activity.RESULT_OK) unlockSucceeded() else unlockRetryAvailable = true
         }
 
     private val exportResult =
@@ -86,11 +89,14 @@ class MainActivity : FragmentActivity() {
                                 .putString("owner-id", ownerId)
                                 .apply()
                             loading = false
+                            maybeAutoUnlock()
                             app.tasks.scheduleSync()
                         }
                         is SessionStatus.NotAuthenticated -> {
                             ownerId = null
                             locked = false
+                            autoUnlockRequested = false
+                            unlockRetryAvailable = false
                             loading = false
                             preferences
                                 .edit()
@@ -117,6 +123,7 @@ class MainActivity : FragmentActivity() {
                 busy = busy,
                 ownerId = ownerId,
                 locked = locked,
+                unlockRetryAvailable = unlockRetryAvailable,
                 message = message,
                 tasks = if (client != null) ownerId?.let { app.tasks.observe(it) } else null,
                 reviews = if (client != null) ownerId?.let { app.tasks.observeReviews(it) } else null,
@@ -141,7 +148,29 @@ class MainActivity : FragmentActivity() {
     override fun onStart() {
         super.onStart()
         val backgroundAt = preferences.getLong("background-at", 0L)
-        if (ownerId != null && backgroundAt > 0 && System.currentTimeMillis() - backgroundAt >= 5 * 60_000) locked = true
+        if (ownerId != null && !locked && backgroundAt > 0 && System.currentTimeMillis() - backgroundAt >= 5 * 60_000) {
+            locked = true
+            autoUnlockRequested = false
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        maybeAutoUnlock()
+    }
+
+    private fun maybeAutoUnlock() {
+        if (loading ||
+            ownerId == null ||
+            !locked ||
+            autoUnlockRequested ||
+            !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        ) {
+            return
+        }
+        autoUnlockRequested = true
+        unlockRetryAvailable = false
+        unlock()
     }
 
     override fun onStop() {
@@ -295,6 +324,7 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun unlock() {
+        unlockRetryAvailable = false
         val allowed =
             if (Build.VERSION.SDK_INT >= 30) {
                 BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL
@@ -313,7 +343,11 @@ class MainActivity : FragmentActivity() {
                             errorCode: Int,
                             errString: CharSequence,
                         ) {
-                            if (errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON) useDeviceCredential()
+                            if (errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON) {
+                                useDeviceCredential()
+                            } else {
+                                unlockRetryAvailable = true
+                            }
                         }
                     },
                 )
@@ -334,6 +368,7 @@ class MainActivity : FragmentActivity() {
         val intent = keyguard.createConfirmDeviceCredentialIntent("Unlock Routine", "Confirm your phone screen lock")
         if (intent == null) {
             message = "Set a screen lock on your phone to unlock Routine."
+            unlockRetryAvailable = true
         } else {
             credentialResult.launch(intent)
         }
@@ -341,6 +376,8 @@ class MainActivity : FragmentActivity() {
 
     private fun unlockSucceeded() {
         locked = false
+        autoUnlockRequested = false
+        unlockRetryAvailable = false
         message = null
         preferences.edit().putLong("background-at", 0L).apply()
     }
