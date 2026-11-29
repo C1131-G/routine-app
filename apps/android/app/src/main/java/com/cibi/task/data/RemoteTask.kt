@@ -1,5 +1,6 @@
 package com.cibi.task.data
 
+import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -10,13 +11,13 @@ data class RemoteTask(
     val title: String,
     @SerialName("is_done") val isDone: Boolean,
     @SerialName("updated_at") val updatedAt: String,
-    @SerialName("deleted_at") val deletedAt: String? = null,
-    @SerialName("planned_date") val plannedDate: String? = null,
-    @SerialName("due_time") val dueTime: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS) @SerialName("deleted_at") val deletedAt: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS) @SerialName("planned_date") val plannedDate: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS) @SerialName("due_time") val dueTime: String? = null,
     val frequency: String = "once",
-    @SerialName("series_id") val seriesId: String? = null,
-    @SerialName("incomplete_reason") val incompleteReason: String? = null,
-    @SerialName("review_note") val reviewNote: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS) @SerialName("series_id") val seriesId: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS) @SerialName("incomplete_reason") val incompleteReason: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS) @SerialName("review_note") val reviewNote: String? = null,
 )
 
 fun TaskEntity.toRemote() =

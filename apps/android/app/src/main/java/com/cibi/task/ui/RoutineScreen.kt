@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.cibi.task.data.DailyReview
+import com.cibi.task.data.HabitRepository
 import com.cibi.task.data.TaskEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -46,6 +47,7 @@ fun RoutineScreen(
     message: String?,
     tasks: Flow<List<TaskEntity>>?,
     reviews: Flow<List<DailyReview>>?,
+    habitRepository: HabitRepository?,
     onSignIn: (String, String) -> Unit,
     onUnlock: () -> Unit,
     onAddTask: (String, String, String?, String) -> Unit,
@@ -82,9 +84,11 @@ fun RoutineScreen(
                         onAction = onUnlock,
                     )
                 else ->
-                    PlanningScreen(
+                    AppHome(
+                        ownerId,
                         requireNotNull(tasks),
                         requireNotNull(reviews),
+                        requireNotNull(habitRepository),
                         message,
                         onAddTask,
                         onEditTask,
