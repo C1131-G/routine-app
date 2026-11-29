@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.jan.supabase.createSupabaseClient
+import io.github.jan.supabase.postgrest.Postgrest
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -13,6 +15,32 @@ import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class OfflineTaskDatabaseTest {
+    @Test
+    fun checkinCanBeCorrectedOffline() {
+        runBlocking {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val name = "checkin-test-${UUID.randomUUID()}.db"
+            val owner = UUID.randomUUID().toString()
+            val client = createSupabaseClient("https://example.supabase.co", "test") { install(Postgrest) }
+            try {
+                Room.databaseBuilder(context, RoutineDatabase::class.java, name).build().also { database ->
+                    val repository = HabitRepository(database.habits(), database.habitCheckins(), client) {}
+                    repository.add(owner, "Avoid sweets", "quit", "After dinner", 127, "2026-11-29")
+                    val habit = database.habits().all(owner).single()
+                    repository.checkIn(habit, "2026-11-29", true, "Stayed away")
+                    repository.checkIn(habit, "2026-11-29", false, "Corrected: had dessert")
+                    val entry = database.habitCheckins().all(owner).single()
+                    assertEquals(false, entry.succeeded)
+                    assertEquals("Corrected: had dessert", entry.note)
+                    assertTrue(entry.pending)
+                    database.close()
+                }
+            } finally {
+                assertTrue(context.deleteDatabase(name))
+            }
+        }
+    }
+
     @Test
     fun habitAndCheckinSurviveDatabaseReopen() {
         runBlocking {
