@@ -12,11 +12,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -37,12 +41,13 @@ import com.cibi.task.data.HabitRepository
 import com.cibi.task.data.isHabitScheduled
 import kotlinx.coroutines.launch
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 
 @Composable
 fun HabitsScreen(
     ownerId: String,
     repository: HabitRepository,
+    focusHabitId: String? = null,
+    onFocusConsumed: () -> Unit = {},
 ) {
     val habitFlow = remember(ownerId, repository) { repository.observeHabits(ownerId) }
     val checkinFlow = remember(ownerId, repository) { repository.observeCheckins(ownerId) }
@@ -55,6 +60,13 @@ fun HabitsScreen(
     var message by remember { mutableStateOf<String?>(null) }
     val selected = habits.firstOrNull { it.id == selectedId }
     val today by rememberLocalDate()
+
+    androidx.compose.runtime.LaunchedEffect(focusHabitId) {
+        if (focusHabitId != null) {
+            selectedId = focusHabitId
+            onFocusConsumed()
+        }
+    }
 
     if (selected != null) {
         HabitDetail(
@@ -112,7 +124,18 @@ fun HabitsScreen(
             val active = habits.filter { it.archivedAt == null }
             if (active.isEmpty()) Text("No active habits yet. Start with one small action.")
             active.forEach { habit ->
-                HabitListRow(habit, checkins, today, onOpen = { selectedId = habit.id })
+                HabitListRow(
+                    habit,
+                    checkins,
+                    today,
+                    onOpen = { selectedId = habit.id },
+                    onCheckIn = { succeeded ->
+                        scope.launch {
+                            repository.checkIn(habit, today.toString(), succeeded, "")
+                            message = "Check-in saved"
+                        }
+                    },
+                )
                 HorizontalDivider()
             }
             val archived = habits.filter { it.archivedAt != null }
@@ -120,7 +143,7 @@ fun HabitsScreen(
                 Spacer(Modifier.height(24.dp))
                 Text("Archived", style = MaterialTheme.typography.titleMedium)
                 archived.forEach { habit ->
-                    HabitListRow(habit, checkins, today, onOpen = { selectedId = habit.id })
+                    HabitListRow(habit, checkins, today, onOpen = { selectedId = habit.id }, onCheckIn = {})
                     HorizontalDivider()
                 }
             }
@@ -157,36 +180,50 @@ private fun HabitListRow(
     checkins: List<HabitCheckin>,
     today: LocalDate,
     onOpen: () -> Unit,
+    onCheckIn: (Boolean) -> Unit,
 ) {
     val scheduled = isHabitScheduled(habit, today)
     val todayEntry = checkins.firstOrNull { it.habitId == habit.id && it.checkinDate == today.toString() }
-    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(habit.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
-            Text(
-                if (habit.kind ==
-                    "quit"
-                ) {
-                    "Leave · ${habit.cue.ifBlank { "No cue added" }}"
-                } else {
-                    "Build · ${habit.cue.ifBlank { "No cue added" }}"
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                when {
-                    habit.archivedAt != null -> "Archived"
-                    !scheduled -> "Not scheduled today"
-                    todayEntry == null -> "Check in today"
-                    todayEntry.succeeded -> if (habit.kind == "quit") "Stayed away today" else "Done today"
-                    else -> if (habit.kind == "quit") "Slip recorded" else "Missed today"
-                },
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(habit.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+                Text(
+                    if (habit.kind ==
+                        "quit"
+                    ) {
+                        "Leave · ${habit.cue.ifBlank { "No cue added" }}"
+                    } else {
+                        "Build · ${habit.cue.ifBlank { "No cue added" }}"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    when {
+                        habit.archivedAt != null -> "Archived"
+                        !scheduled -> "Not scheduled today"
+                        todayEntry == null -> "Check in today"
+                        todayEntry.succeeded -> if (habit.kind == "quit") "Stayed away today" else "Done today"
+                        else -> if (habit.kind == "quit") "Slip recorded" else "Missed today"
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            TextButton(onClick = onOpen) { Text("Details") }
         }
-        TextButton(onClick = onOpen) { Text("Open") }
+        if (habit.archivedAt == null && scheduled) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.FilledTonalButton(
+                    onClick = { onCheckIn(true) },
+                    enabled = todayEntry?.succeeded != true,
+                ) { Text(if (habit.kind == "quit") "Stayed away" else "Done") }
+                TextButton(onClick = { onCheckIn(false) }, enabled = todayEntry?.succeeded != false) {
+                    Text(if (habit.kind == "quit") "Slipped" else "Missed")
+                }
+            }
+        }
     }
 }
 
@@ -208,7 +245,7 @@ private fun HabitDetail(
     val scheduled = isHabitScheduled(habit, day)
     var outcome by remember(habit.id, day, entry?.updatedAt) { mutableStateOf(entry?.succeeded) }
     var note by remember(habit.id, day, entry?.updatedAt) { mutableStateOf(entry?.note.orEmpty()) }
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
         Spacer(Modifier.height(16.dp))
         TextButton(onClick = onBack) { Text("← Habits") }
         Text(habit.title, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold)
@@ -229,11 +266,38 @@ private fun HabitDetail(
         if (message != null) Text(message, color = MaterialTheme.colorScheme.primary)
         HorizontalDivider()
         Spacer(Modifier.height(18.dp))
+        Text("Last four weeks", style = MaterialTheme.typography.titleMedium)
+        Text("Tap a day to view or correct its check-in.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(8.dp))
+        ActivityCalendar(
+            today = today,
+            selected = day,
+            stateFor = { date ->
+                val recorded = checkins.firstOrNull { it.checkinDate == date.toString() }
+                when {
+                    recorded?.succeeded == true -> ActivityState.Done
+                    recorded?.succeeded == false -> ActivityState.Missed
+                    !isHabitScheduled(habit, date) -> ActivityState.Unscheduled
+                    else -> ActivityState.Empty
+                }
+            },
+            onSelect = { day = it },
+        )
+        Spacer(Modifier.height(18.dp))
         Text("Daily check-in", style = MaterialTheme.typography.titleLarge)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = { day = day.minusDays(1) }) { Text("Previous") }
-            Text(day.format(DateTimeFormatter.ofPattern("d MMM")), modifier = Modifier.weight(1f))
-            OutlinedButton(onClick = { day = day.plusDays(1) }, enabled = day < today) { Text("Next") }
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            IconButton(onClick = { day = day.minusDays(1) }) {
+                Icon(Icons.Filled.KeyboardArrowLeft, contentDescription = "Previous day")
+            }
+            CalendarPickerButton(
+                date = day,
+                onDateSelected = { day = it },
+                maxDate = today,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = { day = day.plusDays(1) }, enabled = day < today) {
+                Icon(Icons.Filled.KeyboardArrowRight, contentDescription = "Next day")
+            }
         }
         if (!scheduled && entry == null) {
             Text("Not scheduled on this day.", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -273,31 +337,8 @@ private fun HabitDetail(
             }
         }
         Spacer(Modifier.height(24.dp))
-        Text("Recent days", style = MaterialTheme.typography.titleMedium)
-        (0L..6L).forEach { daysAgo ->
-            val historyDay = today.minusDays(daysAgo)
-            if (isHabitScheduled(habit, historyDay)) {
-                val history = checkins.firstOrNull { it.checkinDate == historyDay.toString() }
-                TextButton(onClick = { day = historyDay }, modifier = Modifier.fillMaxWidth()) {
-                    Text("${historyDay.format(DateTimeFormatter.ofPattern("EEE d MMM"))} · ${historyLabel(habit, history)}")
-                }
-            }
-        }
-        Spacer(Modifier.height(24.dp))
     }
 }
-
-private fun historyLabel(
-    habit: HabitEntity,
-    entry: HabitCheckin?,
-): String =
-    when {
-        entry == null -> "No check-in"
-        entry.succeeded && habit.kind == "quit" -> "Stayed away"
-        entry.succeeded -> "Done"
-        habit.kind == "quit" -> "Slipped"
-        else -> "Missed"
-    }
 
 private fun scheduleLabel(mask: Int): String =
     if (mask == 127) {

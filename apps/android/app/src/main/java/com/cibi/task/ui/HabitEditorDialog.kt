@@ -2,7 +2,6 @@
 
 package com.cibi.task.ui
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -64,14 +63,16 @@ fun HabitEditorDialog(
                 Text("Start date")
                 CalendarPickerButton(date = startDate, onDateSelected = { startDate = it }, modifier = Modifier.fillMaxWidth())
                 Text("Days to check in")
-                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").forEachIndexed { index, day ->
-                        val bit = 1 shl index
-                        FilterChip(
-                            selected = mask and bit != 0,
-                            onClick = { mask = mask xor bit },
-                            label = { Text(day) },
-                        )
+                listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").chunked(4).forEachIndexed { rowIndex, days ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        days.forEachIndexed { index, day ->
+                            val bit = 1 shl (rowIndex * 4 + index)
+                            FilterChip(
+                                selected = mask and bit != 0,
+                                onClick = { mask = mask xor bit },
+                                label = { Text(day) },
+                            )
+                        }
                     }
                 }
             }
