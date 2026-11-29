@@ -1,32 +1,229 @@
 package com.cibi.task
 
+import android.app.Activity
+import android.app.KeyguardManager
+import android.content.Context
+import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import android.view.WindowManager
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.lifecycleScope
+import com.cibi.task.data.TaskEntity
+import com.cibi.task.ui.RoutineScreen
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.providers.builtin.Email
+import io.github.jan.supabase.auth.status.SessionStatus
+import kotlinx.coroutines.launch
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
+    private var ownerId by mutableStateOf<String?>(null)
+    private var loading by mutableStateOf(true)
+    private var busy by mutableStateOf(false)
+    private var locked by mutableStateOf(false)
+    private var message by mutableStateOf<String?>(null)
+    private var signingIn = false
+    private val app get() = application as RoutineApplication
+    private val preferences by lazy { getSharedPreferences("routine-lock", MODE_PRIVATE) }
+
+    private val credentialResult =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            if (it.resultCode == Activity.RESULT_OK) unlockSucceeded()
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent {
-            MaterialTheme {
-                Surface(modifier = Modifier.fillMaxSize()) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Text("Task", style = MaterialTheme.typography.headlineLarge)
-                        Text("Your Android app is ready to build.")
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        val client = app.supabase
+        ownerId = preferences.getString("owner-id", null)
+        locked = ownerId != null
+        if (client != null) {
+            lifecycleScope.launch {
+                client.auth.sessionStatus.collect { status ->
+                    when (status) {
+                        is SessionStatus.Authenticated -> {
+                            val restoring = ownerId == null
+                            ownerId = status.session.user?.id ?: client.auth.currentUserOrNull()?.id
+                            if (restoring) locked = !signingIn && preferences.getBoolean("has-session", false)
+                            signingIn = false
+                            preferences
+                                .edit()
+                                .putBoolean("has-session", true)
+                                .putString("owner-id", ownerId)
+                                .apply()
+                            loading = false
+                            app.tasks.scheduleSync()
+                        }
+                        is SessionStatus.NotAuthenticated -> {
+                            ownerId = null
+                            locked = false
+                            loading = false
+                        }
+                        SessionStatus.Initializing -> loading = true
+                        is SessionStatus.RefreshFailure -> {
+                            loading = false
+                            message = "Connection unavailable. Saved tasks remain on this phone."
+                        }
                     }
                 }
             }
+        } else {
+            loading = false
         }
+
+        setContent {
+            RoutineScreen(
+                configured = client != null,
+                loading = loading,
+                busy = busy,
+                ownerId = ownerId,
+                locked = locked,
+                message = message,
+                tasks = if (client != null) ownerId?.let { app.tasks.observe(it) } else null,
+                onSignIn = ::signIn,
+                onUnlock = ::unlock,
+                onAddTask = ::addTask,
+                onToggleTask = ::toggleTask,
+                onResolveConflict = ::resolveConflict,
+                onSync = { app.tasks.scheduleSync() },
+                onSignOut = ::signOut,
+            )
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val backgroundAt = preferences.getLong("background-at", 0L)
+        if (ownerId != null && backgroundAt > 0 && System.currentTimeMillis() - backgroundAt >= 5 * 60_000) locked = true
+    }
+
+    override fun onStop() {
+        preferences.edit().putLong("background-at", System.currentTimeMillis()).apply()
+        super.onStop()
+    }
+
+    private fun signIn(
+        email: String,
+        password: String,
+    ) {
+        val client = app.supabase ?: return
+        busy = true
+        message = null
+        signingIn = true
+        lifecycleScope.launch {
+            try {
+                client.auth.signInWith(Email) {
+                    this.email = email.trim()
+                    this.password = password
+                }
+            } catch (_: Exception) {
+                signingIn = false
+                message = "Sign-in failed. Check your email, password, and connection."
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    private fun addTask(title: String) {
+        val user = ownerId ?: return
+        lifecycleScope.launch { app.tasks.add(user, title) }
+    }
+
+    private fun toggleTask(task: TaskEntity) {
+        lifecycleScope.launch { app.tasks.setDone(task, !task.isDone) }
+    }
+
+    private fun resolveConflict(
+        task: TaskEntity,
+        keepLocal: Boolean,
+    ) {
+        lifecycleScope.launch {
+            try {
+                app.tasks.resolveConflict(task, keepLocal)
+                message = null
+            } catch (_: Exception) {
+                message = "Connect to the internet to resolve this change."
+            }
+        }
+    }
+
+    private fun signOut() {
+        val user = ownerId ?: return
+        val client = app.supabase ?: return
+        lifecycleScope.launch {
+            busy = true
+            if (app.tasks.pendingCount(user) > 0) {
+                message = "Sync your saved changes before signing out."
+            } else {
+                try {
+                    client.auth.signOut()
+                    app.tasks.clear()
+                    preferences.edit().clear().apply()
+                    ownerId = null
+                } catch (_: Exception) {
+                    message = "Could not sign out. Try again when online."
+                }
+            }
+            busy = false
+        }
+    }
+
+    private fun unlock() {
+        val allowed =
+            if (Build.VERSION.SDK_INT >= 30) {
+                BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+            } else {
+                BiometricManager.Authenticators.BIOMETRIC_WEAK
+            }
+        if (BiometricManager.from(this).canAuthenticate(allowed) == BiometricManager.BIOMETRIC_SUCCESS) {
+            val prompt =
+                BiometricPrompt(
+                    this,
+                    ContextCompat.getMainExecutor(this),
+                    object : BiometricPrompt.AuthenticationCallback() {
+                        override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = unlockSucceeded()
+
+                        override fun onAuthenticationError(
+                            errorCode: Int,
+                            errString: CharSequence,
+                        ) {
+                            if (errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON) useDeviceCredential()
+                        }
+                    },
+                )
+            val builder =
+                BiometricPrompt.PromptInfo
+                    .Builder()
+                    .setTitle("Unlock Routine")
+                    .setAllowedAuthenticators(allowed)
+            if (Build.VERSION.SDK_INT < 30) builder.setNegativeButtonText("Use screen lock")
+            prompt.authenticate(builder.build())
+        } else {
+            useDeviceCredential()
+        }
+    }
+
+    private fun useDeviceCredential() {
+        val keyguard = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+        val intent = keyguard.createConfirmDeviceCredentialIntent("Unlock Routine", "Confirm your phone screen lock")
+        if (intent == null) {
+            message = "Set a screen lock on your phone to unlock Routine."
+        } else {
+            credentialResult.launch(intent)
+        }
+    }
+
+    private fun unlockSucceeded() {
+        locked = false
+        message = null
+        preferences.edit().putLong("background-at", 0L).apply()
     }
 }

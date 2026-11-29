@@ -1,0 +1,31 @@
+package com.cibi.task
+
+import android.app.Application
+import androidx.room.Room
+import com.cibi.task.data.RoutineDatabase
+import com.cibi.task.data.TaskRepository
+import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.auth.Auth
+import io.github.jan.supabase.createSupabaseClient
+import io.github.jan.supabase.postgrest.Postgrest
+
+class RoutineApplication : Application() {
+    val supabase: SupabaseClient? by lazy {
+        if (BuildConfig.SUPABASE_URL.isBlank() || BuildConfig.SUPABASE_KEY.isBlank()) {
+            null
+        } else {
+            createSupabaseClient(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_KEY) {
+                install(Auth)
+                install(Postgrest)
+            }
+        }
+    }
+
+    private val database by lazy {
+        Room.databaseBuilder(this, RoutineDatabase::class.java, "routine.db").build()
+    }
+
+    val tasks: TaskRepository by lazy {
+        TaskRepository(this, database.tasks(), requireNotNull(supabase))
+    }
+}
