@@ -32,7 +32,7 @@ ROUTINE_SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
 
 Use the project URL and publishable key from **Project Settings → API Keys**. These values are embedded in the APK; the publishable key is intended to be public. The app shows a setup message when either value is missing. Set both as GitHub Actions repository variables with the names above to produce a usable CI APK.
 
-The app saves tasks in Room first and queues network-constrained WorkManager sync. It restores the signed-in session, then asks for a biometric or phone screen lock when returning after five minutes. Sign out is held while local edits are unsynced.
+The app saves tasks in Room first and queues network-constrained WorkManager sync. It restores the signed-in session, then opens the biometric or phone screen lock prompt automatically when returning after five minutes. A retry action appears if authentication is canceled or unavailable. Sign out is held while local edits are unsynced.
 
 ## Daily planning
 
