@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,9 +70,10 @@ fun PlanningScreen(
     }
     val reviews = reviewState.orEmpty()
     val today by rememberLocalDate()
-    var selected by remember { mutableStateOf(today) }
-    var reviewMode by remember { mutableStateOf(false) }
-    var prompted by remember { mutableStateOf(false) }
+    var selectedDateText by rememberSaveable { mutableStateOf(today.toString()) }
+    val selected = LocalDate.parse(selectedDateText)
+    var reviewMode by rememberSaveable { mutableStateOf(false) }
+    var prompted by rememberSaveable { mutableStateOf(false) }
     var reviewNote by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf<TaskEntity?>(null) }
     val tasks =
@@ -91,7 +93,7 @@ fun PlanningScreen(
             allTasks.any { it.plannedDate == yesterday.toString() } &&
             reviews.none { it.reviewDate == yesterday.toString() }
         ) {
-            selected = yesterday
+            selectedDateText = yesterday.toString()
             reviewMode = true
             prompted = true
         }
@@ -110,7 +112,7 @@ fun PlanningScreen(
             )
             if (selected != today) {
                 TextButton(onClick = {
-                    selected = today
+                    selectedDateText = today.toString()
                     reviewMode = false
                 }) { Text("Today") }
             }
@@ -131,20 +133,20 @@ fun PlanningScreen(
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             IconButton(onClick = {
-                selected = selected.minusDays(1)
+                selectedDateText = selected.minusDays(1).toString()
                 reviewMode = false
             }) { Icon(Icons.Filled.KeyboardArrowLeft, contentDescription = "Previous day") }
             CalendarPickerButton(
                 date = selected,
                 onDateSelected = {
-                    selected = it
+                    selectedDateText = it.toString()
                     reviewMode = false
                 },
                 label = selected.format(DateTimeFormatter.ofPattern("d MMM yyyy")),
                 modifier = Modifier.weight(1f),
             )
             IconButton(onClick = {
-                selected = selected.plusDays(1)
+                selectedDateText = selected.plusDays(1).toString()
                 reviewMode = false
             }) { Icon(Icons.Filled.KeyboardArrowRight, contentDescription = "Next day") }
         }

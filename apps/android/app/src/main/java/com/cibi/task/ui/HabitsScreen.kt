@@ -2,6 +2,7 @@
 
 package com.cibi.task.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,22 +50,35 @@ fun HabitsScreen(
     repository: HabitRepository,
     focusHabitId: String? = null,
     onFocusConsumed: () -> Unit = {},
+    onReturnToProgress: () -> Unit = {},
 ) {
     val habitFlow = remember(ownerId, repository) { repository.observeHabits(ownerId) }
     val checkinFlow = remember(ownerId, repository) { repository.observeCheckins(ownerId) }
     val habits by habitFlow.collectAsState(initial = emptyList())
     val checkins by checkinFlow.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
-    var selectedId by remember { mutableStateOf<String?>(null) }
+    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<HabitEntity?>(null) }
     var creating by remember { mutableStateOf(false) }
+    var returnToProgress by rememberSaveable { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     val selected = habits.firstOrNull { it.id == selectedId }
     val today by rememberLocalDate()
 
+    val leaveDetail = {
+        selectedId = null
+        message = null
+        if (returnToProgress) {
+            returnToProgress = false
+            onReturnToProgress()
+        }
+    }
+    BackHandler(enabled = selected != null) { leaveDetail() }
+
     androidx.compose.runtime.LaunchedEffect(focusHabitId) {
         if (focusHabitId != null) {
             selectedId = focusHabitId
+            returnToProgress = true
             onFocusConsumed()
         }
     }
@@ -74,10 +89,8 @@ fun HabitsScreen(
             checkins = checkins.filter { it.habitId == selected.id },
             today = today,
             message = message,
-            onBack = {
-                selectedId = null
-                message = null
-            },
+            onBack = leaveDetail,
+            backLabel = if (returnToProgress) "Progress" else "Habits",
             onEdit = { editing = selected },
             onArchive = {
                 scope.launch {
@@ -128,7 +141,10 @@ fun HabitsScreen(
                     habit,
                     checkins,
                     today,
-                    onOpen = { selectedId = habit.id },
+                    onOpen = {
+                        returnToProgress = false
+                        selectedId = habit.id
+                    },
                     onCheckIn = { succeeded ->
                         scope.launch {
                             repository.checkIn(habit, today.toString(), succeeded, "")
@@ -143,7 +159,16 @@ fun HabitsScreen(
                 Spacer(Modifier.height(24.dp))
                 Text("Archived", style = MaterialTheme.typography.titleMedium)
                 archived.forEach { habit ->
-                    HabitListRow(habit, checkins, today, onOpen = { selectedId = habit.id }, onCheckIn = {})
+                    HabitListRow(
+                        habit,
+                        checkins,
+                        today,
+                        onOpen = {
+                            returnToProgress = false
+                            selectedId = habit.id
+                        },
+                        onCheckIn = {},
+                    )
                     HorizontalDivider()
                 }
             }
@@ -234,20 +259,22 @@ private fun HabitDetail(
     today: LocalDate,
     message: String?,
     onBack: () -> Unit,
+    backLabel: String,
     onEdit: () -> Unit,
     onArchive: () -> Unit,
     onCheckIn: (String, Boolean, String) -> Unit,
     onResolve: (HabitCheckin, Boolean) -> Unit,
     onResolveHabit: (Boolean) -> Unit,
 ) {
-    var day by remember(habit.id) { mutableStateOf(today) }
+    var dayText by rememberSaveable(habit.id) { mutableStateOf(today.toString()) }
+    val day = LocalDate.parse(dayText)
     val entry = checkins.firstOrNull { it.checkinDate == day.toString() }
     val scheduled = isHabitScheduled(habit, day)
     var outcome by remember(habit.id, day, entry?.updatedAt) { mutableStateOf(entry?.succeeded) }
     var note by remember(habit.id, day, entry?.updatedAt) { mutableStateOf(entry?.note.orEmpty()) }
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
         Spacer(Modifier.height(16.dp))
-        TextButton(onClick = onBack) { Text("← Habits") }
+        TextButton(onClick = onBack) { Text("← $backLabel") }
         Text(habit.title, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold)
         Text(if (habit.kind == "quit") "A habit to leave" else "A habit to build", color = MaterialTheme.colorScheme.primary)
         if (habit.cue.isNotBlank()) Text("Cue: ${habit.cue}")
@@ -281,21 +308,21 @@ private fun HabitDetail(
                     else -> ActivityState.Empty
                 }
             },
-            onSelect = { day = it },
+            onSelect = { dayText = it.toString() },
         )
         Spacer(Modifier.height(18.dp))
         Text("Daily check-in", style = MaterialTheme.typography.titleLarge)
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            IconButton(onClick = { day = day.minusDays(1) }) {
+            IconButton(onClick = { dayText = day.minusDays(1).toString() }) {
                 Icon(Icons.Filled.KeyboardArrowLeft, contentDescription = "Previous day")
             }
             CalendarPickerButton(
                 date = day,
-                onDateSelected = { day = it },
+                onDateSelected = { dayText = it.toString() },
                 maxDate = today,
                 modifier = Modifier.weight(1f),
             )
-            IconButton(onClick = { day = day.plusDays(1) }, enabled = day < today) {
+            IconButton(onClick = { dayText = day.plusDays(1).toString() }, enabled = day < today) {
                 Icon(Icons.Filled.KeyboardArrowRight, contentDescription = "Next day")
             }
         }

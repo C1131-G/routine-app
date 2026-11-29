@@ -34,6 +34,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -65,6 +66,7 @@ fun AppHome(
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var focusHabitId by remember { mutableStateOf<String?>(null) }
+    val stateHolder = rememberSaveableStateHolder()
     val tabs = listOf("Today", "Habits", "Progress", "Settings")
     val icons = listOf(Icons.Filled.Today, Icons.Filled.AutoAwesome, Icons.Filled.Insights, Icons.Filled.Settings)
     BoxWithConstraints {
@@ -99,27 +101,36 @@ fun AppHome(
                     }
                 }
                 Column(modifier = Modifier.fillMaxSize()) {
-                    when (tab) {
-                        0 ->
-                            PlanningScreen(
-                                taskFlow,
-                                reviewFlow,
-                                message,
-                                onAddTask,
-                                onEditTask,
-                                onReviewDetail,
-                                onCompleteReview,
-                                onToggleTask,
-                                onResolveConflict,
-                                onSync,
-                            )
-                        1 -> HabitsScreen(ownerId, habits, focusHabitId, onFocusConsumed = { focusHabitId = null })
-                        2 ->
-                            ProgressScreen(ownerId, taskFlow, reviewFlow, habits, weeklyReviews) { habitId ->
-                                focusHabitId = habitId
-                                tab = 1
-                            }
-                        else -> SettingsScreen(message, onSync, onSignOut, onExport, onDeleteData, busy)
+                    stateHolder.SaveableStateProvider(tab) {
+                        when (tab) {
+                            0 ->
+                                PlanningScreen(
+                                    taskFlow,
+                                    reviewFlow,
+                                    message,
+                                    onAddTask,
+                                    onEditTask,
+                                    onReviewDetail,
+                                    onCompleteReview,
+                                    onToggleTask,
+                                    onResolveConflict,
+                                    onSync,
+                                )
+                            1 ->
+                                HabitsScreen(
+                                    ownerId,
+                                    habits,
+                                    focusHabitId,
+                                    onFocusConsumed = { focusHabitId = null },
+                                    onReturnToProgress = { tab = 2 },
+                                )
+                            2 ->
+                                ProgressScreen(ownerId, taskFlow, reviewFlow, habits, weeklyReviews) { habitId ->
+                                    focusHabitId = habitId
+                                    tab = 1
+                                }
+                            else -> SettingsScreen(message, onSync, onSignOut, onExport, onDeleteData, busy)
+                        }
                     }
                 }
             }

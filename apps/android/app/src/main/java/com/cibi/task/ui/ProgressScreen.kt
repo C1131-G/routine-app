@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,7 +67,8 @@ fun ProgressScreen(
     val scope = rememberCoroutineScope()
     val today by rememberLocalDate()
     val currentWeek = weekStart(today)
-    var selectedWeek by remember { mutableStateOf(currentWeek) }
+    var selectedWeekText by rememberSaveable { mutableStateOf(currentWeek.toString()) }
+    val selectedWeek = LocalDate.parse(selectedWeekText)
     val end = selectedWeek.plusDays(6)
     val summary =
         weeklySummary(
@@ -78,12 +80,13 @@ fun ProgressScreen(
             through = minOf(end, today),
         )
     val review = savedWeeklyReviews.firstOrNull { it.weekStart == selectedWeek.toString() }
-    var worked by remember(selectedWeek, review?.id) { mutableStateOf(review?.worked.orEmpty()) }
-    var adjust by remember(selectedWeek, review?.id) { mutableStateOf(review?.adjust.orEmpty()) }
+    var worked by rememberSaveable(selectedWeek, review?.id) { mutableStateOf(review?.worked.orEmpty()) }
+    var adjust by rememberSaveable(selectedWeek, review?.id) { mutableStateOf(review?.adjust.orEmpty()) }
     var message by remember { mutableStateOf<String?>(null) }
     val reviewStreak = dailyStreak(dailyReviews.map { LocalDate.parse(it.reviewDate) }.toSet(), today)
-    var selectedHabitId by remember { mutableStateOf<String?>(null) }
-    var selectedActivityDay by remember { mutableStateOf(today) }
+    var selectedHabitId by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedActivityDayText by rememberSaveable { mutableStateOf(today.toString()) }
+    val selectedActivityDay = LocalDate.parse(selectedActivityDayText)
     val activeHabits = habitList.filter { it.archivedAt == null }
     val selectedHabit = activeHabits.firstOrNull { it.id == selectedHabitId }
     val selectedStreak = selectedHabit?.let { habitStreak(it, checkins, today) } ?: reviewStreak
@@ -124,7 +127,7 @@ fun ProgressScreen(
             color = MaterialTheme.colorScheme.primary,
         )
         Spacer(Modifier.height(10.dp))
-        ActivityCalendar(today, selectedActivityDay, activityState, onSelect = { selectedActivityDay = it })
+        ActivityCalendar(today, selectedActivityDay, activityState, onSelect = { selectedActivityDayText = it.toString() })
         val selectedState = activityState(selectedActivityDay)
         Text(
             "${selectedActivityDay.format(
@@ -146,13 +149,13 @@ fun ProgressScreen(
         Text("Weekly review", style = MaterialTheme.typography.titleLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedButton(onClick = {
-                selectedWeek = selectedWeek.minusWeeks(1)
+                selectedWeekText = selectedWeek.minusWeeks(1).toString()
                 message = null
             }) { Text("Previous") }
             CalendarPickerButton(
                 date = selectedWeek,
                 onDateSelected = {
-                    selectedWeek = weekStart(it)
+                    selectedWeekText = weekStart(it).toString()
                     message = null
                 },
                 label = selectedWeek.format(DateTimeFormatter.ofPattern("d MMM")),
@@ -161,7 +164,7 @@ fun ProgressScreen(
             )
             OutlinedButton(
                 onClick = {
-                    selectedWeek = selectedWeek.plusWeeks(1)
+                    selectedWeekText = selectedWeek.plusWeeks(1).toString()
                     message = null
                 },
                 enabled = selectedWeek < currentWeek,

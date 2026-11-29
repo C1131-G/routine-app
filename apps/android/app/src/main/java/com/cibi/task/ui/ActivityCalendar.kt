@@ -9,15 +9,26 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -36,15 +47,44 @@ enum class ActivityState {
 @Composable
 fun ActivityCalendar(
     today: LocalDate,
-    selected: LocalDate?,
+    selectedDate: LocalDate?,
     stateFor: (LocalDate) -> ActivityState,
     onSelect: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val firstDay = weekStart(today).minusWeeks(3)
-    val weekdays = listOf("M", "T", "W", "T", "F", "S", "S")
+    val currentWeek = weekStart(today)
+    var endWeekText by rememberSaveable { mutableStateOf(currentWeek.toString()) }
+    val endWeek = LocalDate.parse(endWeekText)
+    val firstDay = endWeek.minusWeeks(3)
+    val lastDay = endWeek.plusDays(6)
+    LaunchedEffect(selectedDate) {
+        if (selectedDate != null && (selectedDate < firstDay || selectedDate > lastDay)) {
+            endWeekText = weekStart(selectedDate).coerceAtMost(currentWeek).toString()
+        }
+    }
+    val weekdays = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
     Column(modifier = modifier.horizontalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(modifier = Modifier.widthIn(min = 336.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.width(336.dp)) {
+            IconButton(onClick = {
+                val previous = endWeek.minusWeeks(4)
+                endWeekText = previous.toString()
+                onSelect(previous.plusDays(6))
+            }) { Icon(Icons.Filled.KeyboardArrowLeft, contentDescription = "Previous four weeks") }
+            Text(
+                "${firstDay.format(DateTimeFormatter.ofPattern("d MMM"))} – ${lastDay.format(DateTimeFormatter.ofPattern("d MMM"))}",
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleSmall,
+            )
+            IconButton(
+                onClick = {
+                    val next = (endWeek.plusWeeks(4)).coerceAtMost(currentWeek)
+                    endWeekText = next.toString()
+                    onSelect(minOf(next.plusDays(6), today))
+                },
+                enabled = endWeek < currentWeek,
+            ) { Icon(Icons.Filled.KeyboardArrowRight, contentDescription = "Next four weeks") }
+        }
+        Row(modifier = Modifier.width(336.dp)) {
             weekdays.forEach { day ->
                 Surface(modifier = Modifier.size(48.dp), color = MaterialTheme.colorScheme.surface) {
                     androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
@@ -54,7 +94,7 @@ fun ActivityCalendar(
             }
         }
         repeat(4) { week ->
-            Row(modifier = Modifier.widthIn(min = 336.dp)) {
+            Row(modifier = Modifier.width(336.dp)) {
                 repeat(7) { weekday ->
                     val date = firstDay.plusDays((week * 7 + weekday).toLong())
                     val state = if (date > today) ActivityState.Future else stateFor(date)
@@ -72,23 +112,29 @@ fun ActivityCalendar(
                             ActivityState.Missed -> colors.onErrorContainer
                             else -> colors.onSurfaceVariant
                         }
-                    val description = "${date.format(DateTimeFormatter.ofPattern("EEEE, d MMMM"))}: ${state.name.lowercase()}"
+                    val description =
+                        "${date.format(DateTimeFormatter.ofPattern("EEEE, d MMMM"))}" +
+                            (if (date == today) ", today" else "") +
+                            ": ${state.name.lowercase()}" +
+                            (if (selectedDate == date) ", selected" else "")
                     Surface(
                         modifier =
                             Modifier
                                 .size(48.dp)
-                                .semantics { contentDescription = description }
-                                .clickable(enabled = date <= today) { onSelect(date) },
+                                .semantics {
+                                    contentDescription = description
+                                    selected = selectedDate == date
+                                }.clickable(enabled = date <= today) { onSelect(date) },
                         shape = MaterialTheme.shapes.small,
                         color = background,
-                        border = if (selected == date) BorderStroke(2.dp, colors.primary) else null,
+                        border = if (selectedDate == date) BorderStroke(2.dp, colors.primary) else null,
                     ) {
                         androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
                             Text(
                                 date.dayOfMonth.toString(),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = foreground,
-                                fontWeight = if (selected == date || date == today) FontWeight.Bold else FontWeight.Normal,
+                                fontWeight = if (selectedDate == date || date == today) FontWeight.Bold else FontWeight.Normal,
                             )
                         }
                     }
