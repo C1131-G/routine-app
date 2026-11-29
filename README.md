@@ -1,5 +1,7 @@
 # routine-app
 
+<img src="assets/routine-logo.svg" alt="Routine logo" width="96">
+
 Native Android app built with Kotlin and Jetpack Compose. Turborepo runs the Gradle tasks from the repository root.
 
 ## Requirements
