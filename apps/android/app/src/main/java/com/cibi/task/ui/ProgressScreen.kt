@@ -112,7 +112,16 @@ fun ProgressScreen(
                 selectedWeek = selectedWeek.minusWeeks(1)
                 message = null
             }) { Text("Previous") }
-            Text(selectedWeek.format(DateTimeFormatter.ofPattern("d MMM")), modifier = Modifier.weight(1f))
+            CalendarPickerButton(
+                date = selectedWeek,
+                onDateSelected = {
+                    selectedWeek = weekStart(it)
+                    message = null
+                },
+                label = selectedWeek.format(DateTimeFormatter.ofPattern("d MMM")),
+                maxDate = today,
+                modifier = Modifier.weight(1f),
+            )
             OutlinedButton(
                 onClick = {
                     selectedWeek = selectedWeek.plusWeeks(1)
