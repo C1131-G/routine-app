@@ -2,6 +2,7 @@
 
 package com.cibi.task.ui
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -32,11 +34,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.cibi.task.data.DailyReview
 import com.cibi.task.data.HabitRepository
-import com.cibi.task.data.Streak
 import com.cibi.task.data.TaskEntity
 import com.cibi.task.data.WeeklyReviewRepository
 import com.cibi.task.data.dailyStreak
 import com.cibi.task.data.habitStreak
+import com.cibi.task.data.isHabitScheduled
 import com.cibi.task.data.weekStart
 import com.cibi.task.data.weeklySummary
 import kotlinx.coroutines.flow.Flow
@@ -51,6 +53,7 @@ fun ProgressScreen(
     reviewFlow: Flow<List<DailyReview>>,
     habits: HabitRepository,
     weeklyReviews: WeeklyReviewRepository,
+    onOpenHabit: (String) -> Unit,
 ) {
     val habitFlow = remember(ownerId, habits) { habits.observeHabits(ownerId) }
     val checkinFlow = remember(ownerId, habits) { habits.observeCheckins(ownerId) }
@@ -79,20 +82,61 @@ fun ProgressScreen(
     var adjust by remember(selectedWeek, review?.id) { mutableStateOf(review?.adjust.orEmpty()) }
     var message by remember { mutableStateOf<String?>(null) }
     val reviewStreak = dailyStreak(dailyReviews.map { LocalDate.parse(it.reviewDate) }.toSet(), today)
+    var selectedHabitId by remember { mutableStateOf<String?>(null) }
+    var selectedActivityDay by remember { mutableStateOf(today) }
+    val activeHabits = habitList.filter { it.archivedAt == null }
+    val selectedHabit = activeHabits.firstOrNull { it.id == selectedHabitId }
+    val selectedStreak = selectedHabit?.let { habitStreak(it, checkins, today) } ?: reviewStreak
+    val activityState: (LocalDate) -> ActivityState = { date ->
+        if (selectedHabit == null) {
+            if (dailyReviews.any { it.reviewDate == date.toString() }) ActivityState.Done else ActivityState.Empty
+        } else {
+            val entry = checkins.firstOrNull { it.habitId == selectedHabit.id && it.checkinDate == date.toString() }
+            when {
+                entry?.succeeded == true -> ActivityState.Done
+                entry?.succeeded == false -> ActivityState.Missed
+                !isHabitScheduled(selectedHabit, date) -> ActivityState.Unscheduled
+                else -> ActivityState.Empty
+            }
+        }
+    }
     val inWeek: (String) -> Boolean = { date -> LocalDate.parse(date) in selectedWeek..end }
 
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
         Spacer(Modifier.height(28.dp))
         Text("Progress", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold)
         Text("A clear view of what you showed up for.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(22.dp))
         Text("Streaks", style = MaterialTheme.typography.titleLarge)
-        StreakLine("Daily reviews", reviewStreak, "days")
-        habitList.filter { it.archivedAt == null }.forEach { habit ->
-            StreakLine(habit.title, habitStreak(habit, checkins, today), "check-ins")
+        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = selectedHabit == null, onClick = { selectedHabitId = null }, label = { Text("Daily reviews") })
+            activeHabits.forEach { habit ->
+                FilterChip(
+                    selected = selectedHabit?.id == habit.id,
+                    onClick = { selectedHabitId = habit.id },
+                    label = { Text(habit.title) },
+                )
+            }
         }
         Text(
-            "Only recorded days count. An unchecked day is never treated as success.",
+            "${selectedStreak.current} current · ${selectedStreak.best} best",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Spacer(Modifier.height(10.dp))
+        ActivityCalendar(today, selectedActivityDay, activityState, onSelect = { selectedActivityDay = it })
+        val selectedState = activityState(selectedActivityDay)
+        Text(
+            "${selectedActivityDay.format(
+                DateTimeFormatter.ofPattern("EEE, d MMM"),
+            )} · ${activityLabel(selectedState, selectedHabit != null)}",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (selectedHabit != null) {
+            TextButton(onClick = { onOpenHabit(selectedHabit.id) }) { Text("Open ${selectedHabit.title}") }
+        }
+        Text(
+            "Filled days are completed. Unrecorded days do not count toward a streak.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -201,17 +245,17 @@ fun ProgressScreen(
     }
 }
 
-@Composable
-private fun StreakLine(
-    title: String,
-    streak: Streak,
-    unit: String,
-) {
-    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-        Text(title, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
-        Text("${streak.current} now · ${streak.best} best $unit", color = MaterialTheme.colorScheme.primary)
+private fun activityLabel(
+    state: ActivityState,
+    habitSelected: Boolean,
+): String =
+    when (state) {
+        ActivityState.Done -> if (habitSelected) "Completed" else "Reviewed"
+        ActivityState.Missed -> "Missed"
+        ActivityState.Empty -> "No entry"
+        ActivityState.Unscheduled -> "Not scheduled"
+        ActivityState.Future -> "Upcoming"
     }
-}
 
 @Composable
 private fun WeeklyMetric(

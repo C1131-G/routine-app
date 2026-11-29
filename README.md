@@ -40,6 +40,8 @@ Pick a date with Previous, Today, or Next. Add tasks with a local time and a rep
 
 Use the calendar to jump to a plan date and the clock to set or clear an optional task time. Habits and weekly reviews also offer calendar selection.
 
+The Today screen keeps task entry short: type a title and add it to the selected day. Expand Date, time and repeat only when needed. The Habits list lets you record today's result directly; open Details to add a note or correct an older day. Progress shows a selectable four-week activity calendar for daily reviews and each active habit. Tap a day to inspect its result, or open the selected habit from there.
+
 The Phase 2 SQL migration adds task planning fields and a private `daily_reviews` table. Android Room migrates the Phase 1 task database in place.
 
 ## Habits

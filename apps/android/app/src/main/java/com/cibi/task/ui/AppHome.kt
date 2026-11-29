@@ -2,7 +2,9 @@
 
 package com.cibi.task.ui
 
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -19,6 +21,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -26,8 +30,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -57,41 +63,65 @@ fun AppHome(
     onDeleteData: () -> Unit,
     busy: Boolean,
 ) {
-    var tab by remember { mutableStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var focusHabitId by remember { mutableStateOf<String?>(null) }
     val tabs = listOf("Today", "Habits", "Progress", "Settings")
     val icons = listOf(Icons.Filled.Today, Icons.Filled.AutoAwesome, Icons.Filled.Insights, Icons.Filled.Settings)
-    Scaffold(
-        bottomBar = {
-            NavigationBar {
-                tabs.forEachIndexed { index, title ->
-                    NavigationBarItem(
-                        selected = tab == index,
-                        onClick = { tab = index },
-                        icon = { Icon(icons[index], contentDescription = null) },
-                        label = { Text(title) },
-                    )
+    BoxWithConstraints {
+        val wide = maxWidth >= 600.dp
+        Scaffold(
+            bottomBar = {
+                if (!wide) {
+                    NavigationBar {
+                        tabs.forEachIndexed { index, title ->
+                            NavigationBarItem(
+                                selected = tab == index,
+                                onClick = { tab = index },
+                                icon = { Icon(icons[index], contentDescription = null) },
+                                label = { Text(title) },
+                            )
+                        }
+                    }
                 }
-            }
-        },
-    ) { padding ->
-        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            when (tab) {
-                0 ->
-                    PlanningScreen(
-                        taskFlow,
-                        reviewFlow,
-                        message,
-                        onAddTask,
-                        onEditTask,
-                        onReviewDetail,
-                        onCompleteReview,
-                        onToggleTask,
-                        onResolveConflict,
-                        onSync,
-                    )
-                1 -> HabitsScreen(ownerId, habits)
-                2 -> ProgressScreen(ownerId, taskFlow, reviewFlow, habits, weeklyReviews)
-                else -> SettingsScreen(message, onSync, onSignOut, onExport, onDeleteData, busy)
+            },
+        ) { padding ->
+            Row(modifier = Modifier.fillMaxSize().padding(padding)) {
+                if (wide) {
+                    NavigationRail {
+                        tabs.forEachIndexed { index, title ->
+                            NavigationRailItem(
+                                selected = tab == index,
+                                onClick = { tab = index },
+                                icon = { Icon(icons[index], contentDescription = null) },
+                                label = { Text(title) },
+                            )
+                        }
+                    }
+                }
+                Column(modifier = Modifier.fillMaxSize()) {
+                    when (tab) {
+                        0 ->
+                            PlanningScreen(
+                                taskFlow,
+                                reviewFlow,
+                                message,
+                                onAddTask,
+                                onEditTask,
+                                onReviewDetail,
+                                onCompleteReview,
+                                onToggleTask,
+                                onResolveConflict,
+                                onSync,
+                            )
+                        1 -> HabitsScreen(ownerId, habits, focusHabitId, onFocusConsumed = { focusHabitId = null })
+                        2 ->
+                            ProgressScreen(ownerId, taskFlow, reviewFlow, habits, weeklyReviews) { habitId ->
+                                focusHabitId = habitId
+                                tab = 1
+                            }
+                        else -> SettingsScreen(message, onSync, onSignOut, onExport, onDeleteData, busy)
+                    }
+                }
             }
         }
     }

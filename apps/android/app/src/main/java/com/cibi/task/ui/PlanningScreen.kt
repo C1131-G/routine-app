@@ -14,11 +14,16 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -103,6 +108,12 @@ fun PlanningScreen(
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.weight(1f),
             )
+            if (selected != today) {
+                TextButton(onClick = {
+                    selected = today
+                    reviewMode = false
+                }) { Text("Today") }
+            }
             TextButton(onClick = onSync) { Text("Sync") }
         }
         Text(
@@ -118,29 +129,25 @@ fun PlanningScreen(
         )
         Text(selected.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            IconButton(onClick = {
                 selected = selected.minusDays(1)
                 reviewMode = false
-            }) { Text("Previous") }
-            OutlinedButton(onClick = {
-                selected = today
-                reviewMode = false
-            }) { Text("Today") }
-            OutlinedButton(onClick = {
+            }) { Icon(Icons.Filled.KeyboardArrowLeft, contentDescription = "Previous day") }
+            CalendarPickerButton(
+                date = selected,
+                onDateSelected = {
+                    selected = it
+                    reviewMode = false
+                },
+                label = selected.format(DateTimeFormatter.ofPattern("d MMM yyyy")),
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = {
                 selected = selected.plusDays(1)
                 reviewMode = false
-            }) { Text("Next") }
+            }) { Icon(Icons.Filled.KeyboardArrowRight, contentDescription = "Next day") }
         }
-        CalendarPickerButton(
-            date = selected,
-            onDateSelected = {
-                selected = it
-                reviewMode = false
-            },
-            label = "Choose date",
-            modifier = Modifier.fillMaxWidth(),
-        )
         if (message != null) Text(message, color = MaterialTheme.colorScheme.error)
         Spacer(Modifier.height(22.dp))
         Text("Your plan", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
@@ -286,22 +293,34 @@ private fun TaskEditor(
     var frequency by remember(key) { mutableStateOf(initialFrequency) }
     Column {
         OutlinedTextField(title, { title = it.take(240) }, label = { Text("Task") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-        Text("Date", style = MaterialTheme.typography.labelLarge)
-        CalendarPickerButton(date = date, onDateSelected = { date = it }, modifier = Modifier.fillMaxWidth())
-        Text("Time (optional)", style = MaterialTheme.typography.labelLarge)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            ClockPickerButton(time = time, onTimeSelected = { time = it })
-            if (time != null) TextButton(onClick = { time = null }) { Text("Clear time") }
+        var optionsExpanded by remember(key) { mutableStateOf(initialTitle.isNotBlank()) }
+        TextButton(onClick = { optionsExpanded = !optionsExpanded }) {
+            Text(if (optionsExpanded) "Fewer options" else "Date, time and repeat")
         }
-        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            frequencies.forEach { choice ->
-                FilterChip(selected = frequency == choice, onClick = { frequency = choice }, label = { Text(choice) })
+        if (optionsExpanded) {
+            Text("Date", style = MaterialTheme.typography.labelLarge)
+            CalendarPickerButton(date = date, onDateSelected = { date = it }, modifier = Modifier.fillMaxWidth())
+            Text("Time (optional)", style = MaterialTheme.typography.labelLarge)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ClockPickerButton(time = time, onTimeSelected = { time = it })
+                if (time != null) TextButton(onClick = { time = null }) { Text("Clear time") }
+            }
+            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                frequencies.forEach { choice ->
+                    FilterChip(selected = frequency == choice, onClick = { frequency = choice }, label = { Text(choice) })
+                }
             }
         }
         Button(
             onClick = {
                 onSubmit(title.trim(), date.toString(), time?.toString(), frequency)
                 title = ""
+                if (initialTitle.isBlank()) {
+                    date = LocalDate.parse(initialDate)
+                    time = null
+                    frequency = "once"
+                    optionsExpanded = false
+                }
             },
             enabled = title.isNotBlank(),
             modifier = Modifier.fillMaxWidth(),
