@@ -173,7 +173,7 @@ private fun BookDetail(
     onResolveBook: (Boolean) -> Unit,
     onResolveEntry: (ReadingEntry, Boolean) -> Unit,
 ) {
-    val today = remember { LocalDate.now() }
+    val today by rememberLocalDate()
     var day by remember(book.id) { mutableStateOf(today) }
     val entry = entries.firstOrNull { it.entryDate == day.toString() }
     var pages by remember(book.id, day, entry?.updatedAt) { mutableStateOf(entry?.pagesRead?.toString().orEmpty()) }

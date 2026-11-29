@@ -63,7 +63,7 @@ fun PlanningScreen(
         reviewFlow.collect { value = it }
     }
     val reviews = reviewState.orEmpty()
-    val today = remember { LocalDate.now() }
+    val today by rememberLocalDate()
     var selected by remember { mutableStateOf(today) }
     var reviewMode by remember { mutableStateOf(false) }
     var prompted by remember { mutableStateOf(false) }
@@ -79,7 +79,7 @@ fun PlanningScreen(
         reviewNote = reviews.firstOrNull { it.reviewDate == selected.toString() }?.note.orEmpty()
     }
 
-    LaunchedEffect(allTasks, reviewState) {
+    LaunchedEffect(allTasks, reviewState, today) {
         val yesterday = today.minusDays(1)
         if (reviewState != null &&
             !prompted &&

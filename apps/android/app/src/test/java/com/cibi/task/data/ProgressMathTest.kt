@@ -79,4 +79,12 @@ class ProgressMathTest {
             ),
         )
     }
+
+    @Test
+    fun currentWeekOnlyCountsElapsedHabitDays() {
+        val monday = LocalDate.parse("2026-11-30")
+        assertEquals(monday, weekStart(monday.plusDays(3)))
+        val summary = weeklySummary(monday, emptyList(), listOf(habit), emptyList(), emptyList(), emptyList(), through = monday)
+        assertEquals(1, summary.scheduledHabitCheckins)
+    }
 }

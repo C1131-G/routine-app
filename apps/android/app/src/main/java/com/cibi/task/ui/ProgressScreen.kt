@@ -65,7 +65,7 @@ fun ProgressScreen(
     val entries by entryFlow.collectAsState(initial = emptyList())
     val weeklyReviews by weeklyFlow.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
-    val today = remember { LocalDate.now() }
+    val today by rememberLocalDate()
     val currentWeek = weekStart(today)
     var selectedWeek by remember { mutableStateOf(currentWeek) }
     val end = selectedWeek.plusDays(6)
