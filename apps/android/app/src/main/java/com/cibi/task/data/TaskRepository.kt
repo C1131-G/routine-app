@@ -130,13 +130,7 @@ class TaskRepository(
         val next = LocalDate.parse(day).plusDays(1)
         val existing = dao.all(ownerId)
         existing.filter { it.deletedAt == null && it.plannedDate == day }.forEach { task ->
-            val repeatDate =
-                when (task.frequency) {
-                    "daily" -> next
-                    "weekdays" -> generateSequence(next) { it.plusDays(1) }.first { it.dayOfWeek.value <= 5 }
-                    "weekly" -> next.plusDays(6)
-                    else -> null
-                }
+            val repeatDate = nextRepeatDate(LocalDate.parse(day), task.frequency)
             if (!task.isDone && repeatDate != next) {
                 val carryId = UUID.nameUUIDFromBytes("carry:${task.id}:$next".toByteArray()).toString()
                 if (existing.none { it.id == carryId }) {
