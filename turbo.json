@@ -1,0 +1,24 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "globalDependencies": [".editorconfig", "scripts/gradle.mjs"],
+  "tasks": {
+    "build": {
+      "outputs": ["app/build/outputs/**"]
+    },
+    "test": {
+      "outputs": ["app/build/test-results/**"]
+    },
+    "lint": {
+      "outputs": ["app/build/reports/lint-results-*.html", "app/build/reports/lint-results-*.xml"]
+    },
+    "format:check": {
+      "outputs": []
+    },
+    "format": {
+      "cache": false
+    },
+    "clean": {
+      "cache": false
+    }
+  }
+}

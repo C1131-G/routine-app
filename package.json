@@ -1,0 +1,18 @@
+{
+  "name": "personal-android-monorepo",
+  "private": true,
+  "packageManager": "pnpm@12.9.1",
+  "scripts": {
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "format": "turbo run format",
+    "format:check": "turbo run format:check",
+    "test": "turbo run test",
+    "check": "pnpm format:check && pnpm lint && pnpm test && pnpm build",
+    "clean": "turbo run clean",
+    "android": "pnpm --filter @task/android"
+  },
+  "devDependencies": {
+    "turbo": "^2.8.0"
+  }
+}
