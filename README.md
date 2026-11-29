@@ -50,6 +50,14 @@ The Library tab records books, optional author and page count, and daily pages r
 
 The debug APK is written to `apps/android/app/build/outputs/apk/debug/`.
 
+## Export, deletion, and release
+
+Settings can export a JSON snapshot of all records on this phone, including changes waiting to sync. Choose the file location in Android's document picker and keep the file private. The export is for personal records; the app does not import it.
+
+Settings can also delete all Routine records after you type `DELETE`. This removes tasks, reviews, habits, books, and reading history from Supabase and this phone, then signs out. The sign-in account remains so it can be used again. Deletion needs an internet connection. Export first if you want to retain a copy.
+
+Pushes to `main` run the Android checks and emulator tests, then build and verify a signed release APK. Download `routine-signed-release-apk` from the successful GitHub Actions run. Release signing uses the four `ROUTINE_RELEASE_*` repository secrets; never commit a keystore or password. The release key is stored locally at `D:\CIBI\Personal\Routine-release-key.jks`, and its password is stored in a Windows DPAPI-protected file at `D:\CIBI\Personal\Routine-release-password.dpapi`. Back up both files securely. The password file can only be decrypted by the Windows account that created it; losing the key prevents signing future updates with the same identity.
+
 Open `apps/android` in Android Studio to run on an emulator or connected Android device. From the repository root, `pnpm --filter @task/android install:device` installs the debug build to a connected device.
 
 ## Quality checks

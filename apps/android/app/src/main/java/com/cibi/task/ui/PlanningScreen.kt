@@ -56,7 +56,6 @@ fun PlanningScreen(
     onToggleTask: (TaskEntity) -> Unit,
     onResolveConflict: (TaskEntity, Boolean) -> Unit,
     onSync: () -> Unit,
-    onSignOut: () -> Unit,
 ) {
     val allTasks by taskFlow.collectAsState(initial = emptyList())
     val reviewState by produceState<List<DailyReview>?>(initialValue = null, reviewFlow) {
@@ -182,8 +181,6 @@ fun PlanningScreen(
                 if (reviewed) Text("Review saved", color = MaterialTheme.colorScheme.primary)
             }
         }
-        Spacer(Modifier.height(24.dp))
-        TextButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth()) { Text("Sign out") }
         Spacer(Modifier.height(24.dp))
     }
     editing?.let { task ->

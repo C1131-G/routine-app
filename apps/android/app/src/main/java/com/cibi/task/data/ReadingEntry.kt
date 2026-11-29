@@ -5,6 +5,7 @@ import androidx.room.PrimaryKey
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+@Serializable
 @Entity(tableName = "reading_entries")
 data class ReadingEntry(
     @PrimaryKey val id: String,

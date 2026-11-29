@@ -5,6 +5,7 @@ import androidx.room.PrimaryKey
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+@Serializable
 @Entity(tableName = "weekly_reviews")
 data class WeeklyReview(
     @PrimaryKey val id: String,

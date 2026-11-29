@@ -35,8 +35,8 @@ import com.cibi.task.data.ReadingRepository
 import com.cibi.task.data.TaskEntity
 import kotlinx.coroutines.flow.Flow
 
-private val indigo = Color(0xFF4B5BD6)
-private val paper = Color(0xFFFBFAF8)
+private val indigo = Color(0xFF4453B8)
+private val paper = Color(0xFFF8F8F5)
 
 @Composable
 fun RoutineScreen(
@@ -60,13 +60,28 @@ fun RoutineScreen(
     onResolveConflict: (TaskEntity, Boolean) -> Unit,
     onSync: () -> Unit,
     onSignOut: () -> Unit,
+    onExport: () -> Unit,
+    onDeleteData: () -> Unit,
 ) {
     MaterialTheme(
         colorScheme =
             if (isSystemInDarkTheme()) {
-                darkColorScheme(primary = Color(0xFF8E9AF3))
+                darkColorScheme(
+                    primary = Color(0xFFB6C1FF),
+                    primaryContainer = Color(0xFF303E89),
+                    background = Color(0xFF12131A),
+                    surface = Color(0xFF1D1E26),
+                    surfaceVariant = Color(0xFF2A2C38),
+                )
             } else {
-                lightColorScheme(primary = indigo, background = paper, surface = Color.White)
+                lightColorScheme(
+                    primary = indigo,
+                    primaryContainer = Color(0xFFE4E8FF),
+                    background = paper,
+                    surface = Color.White,
+                    surfaceVariant = Color(0xFFF0F1F5),
+                    outline = Color(0xFFD9DCE8),
+                )
             },
     ) {
         Surface(modifier = Modifier.fillMaxSize()) {
@@ -101,6 +116,9 @@ fun RoutineScreen(
                         onResolveConflict,
                         onSync,
                         onSignOut,
+                        onExport,
+                        onDeleteData,
+                        busy,
                     )
             }
         }

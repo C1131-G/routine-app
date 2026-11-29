@@ -16,6 +16,9 @@ class TaskSyncWorker(
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val app = applicationContext as RoutineApplication
+        if (applicationContext.getSharedPreferences("routine-lock", Context.MODE_PRIVATE).getBoolean("deleting-data", false)) {
+            return Result.failure()
+        }
         val client = app.supabase ?: return Result.failure()
         val status =
             withTimeoutOrNull(20_000) {
@@ -29,6 +32,9 @@ class TaskSyncWorker(
                 SessionStatus.Initializing -> return Result.retry()
             } ?: return Result.retry()
         return try {
+            if (applicationContext.getSharedPreferences("routine-lock", Context.MODE_PRIVATE).getBoolean("deleting-data", false)) {
+                return Result.failure()
+            }
             app.tasks.sync(ownerId)
             app.habits.sync(ownerId)
             app.reading.sync(ownerId)
