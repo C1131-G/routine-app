@@ -2,6 +2,7 @@
 
 package com.cibi.task.ui
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.cibi.task.data.DailyReview
 import com.cibi.task.data.TaskEntity
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -57,7 +59,8 @@ fun PlanningScreen(
     onSignOut: () -> Unit,
 ) {
     val allTasks by taskFlow.collectAsState(initial = emptyList())
-    val reviews by reviewFlow.collectAsState(initial = emptyList())
+    val reviewState by reviewFlow.map<List<DailyReview>, List<DailyReview>?> { it }.collectAsState(initial = null)
+    val reviews = reviewState.orEmpty()
     val today = remember { LocalDate.now() }
     var selected by remember { mutableStateOf(today) }
     var reviewMode by remember { mutableStateOf(false) }
@@ -74,9 +77,10 @@ fun PlanningScreen(
         reviewNote = reviews.firstOrNull { it.reviewDate == selected.toString() }?.note.orEmpty()
     }
 
-    LaunchedEffect(allTasks, reviews) {
+    LaunchedEffect(allTasks, reviewState) {
         val yesterday = today.minusDays(1)
-        if (!prompted &&
+        if (reviewState != null &&
+            !prompted &&
             allTasks.any { it.plannedDate == yesterday.toString() } &&
             reviews.none { it.reviewDate == yesterday.toString() }
         ) {
@@ -281,7 +285,7 @@ private fun TaskEditor(
                 time = it.take(5)
             }, label = { Text("Time HH:mm") }, modifier = Modifier.weight(0.7f), singleLine = true, isError = !validTime)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             frequencies.forEach { choice ->
                 FilterChip(selected = frequency == choice, onClick = { frequency = choice }, label = { Text(choice) })
             }
