@@ -65,6 +65,11 @@ class MainActivity : FragmentActivity() {
                             ownerId = null
                             locked = false
                             loading = false
+                            preferences
+                                .edit()
+                                .remove("owner-id")
+                                .remove("has-session")
+                                .apply()
                         }
                         SessionStatus.Initializing -> loading = true
                         is SessionStatus.RefreshFailure -> {
