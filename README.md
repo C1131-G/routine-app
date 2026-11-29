@@ -38,7 +38,7 @@ The app saves tasks in Room first and queues network-constrained WorkManager syn
 
 Pick a date with Previous, Today, or Next. Add tasks with a local time and a repeat schedule (once, daily, weekdays, or weekly). Edit tasks to change their date, time, and schedule. In the evening, open Review this day and save a reason for every unfinished task. Finish review to save the daily note and prepare tomorrow's plan. The app opens yesterday's unfinished review when you return the next day. Completed repeats create a new task for the next scheduled day; unfinished one-time tasks carry forward. Reviews and task changes are saved on the phone before background sync.
 
-Use the calendar to jump to a plan date and the clock to set or clear an optional task time. Habits, reading history, and weekly reviews also offer calendar selection.
+Use the calendar to jump to a plan date and the clock to set or clear an optional task time. Habits and weekly reviews also offer calendar selection.
 
 The Phase 2 SQL migration adds task planning fields and a private `daily_reviews` table. Android Room migrates the Phase 1 task database in place.
 
@@ -46,9 +46,11 @@ The Phase 2 SQL migration adds task planning fields and a private `daily_reviews
 
 The Habits tab tracks a behavior to build or leave. Each habit has a cue, start date, and selected weekdays. Check in explicitly as done or missed for a build habit, or stayed away or slipped for a leave habit. Optional notes record what helped or got in the way. Choose a previous day to add or correct a check-in; an unchecked day is left blank. Habits can be edited, archived, and restored without deleting their history. Changes are saved locally first and synced to Supabase in the background. The Phase 3 migration adds private `habits` and `habit_checkins` tables, while Android Room migrates existing Phase 2 data in place.
 
-## Reading and progress
+## Progress
 
-The Library tab records books, optional author and page count, and daily pages read with a note about what you learned. A day's reading entry can be corrected later. The Progress tab shows current and best streaks for reading, daily reviews, and each active habit. Habit streaks count successful scheduled check-ins; a blank day never counts as success. An unchecked current day does not break yesterday's streak. The weekly review shows task completions, habit check-ins, reading pages and days, daily reviews, and saved notes from that week. Save what worked and what to adjust next week; prior weeks remain editable. Phase 4 adds private Supabase tables for books, reading entries, and weekly reflections, plus a non-destructive Room migration.
+The Progress tab shows current and best streaks for daily reviews and each active habit. Habit streaks count successful scheduled check-ins; a blank day never counts as success. An unchecked current day does not break yesterday's streak. The weekly review shows task completions, habit check-ins, daily reviews, and saved notes from that week. Save what worked and what to adjust next week; prior weeks remain editable.
+
+The Library and book reading feature were removed in 0.5.3. Upgrading removes local book records, and the Supabase migration drops the book and reading tables. Weekly reviews remain available. JSON exports now use format version 2 and contain no book data.
 
 The debug APK is written to `apps/android/app/build/outputs/apk/debug/`.
 
@@ -56,7 +58,7 @@ The debug APK is written to `apps/android/app/build/outputs/apk/debug/`.
 
 Settings can export a JSON snapshot of all records on this phone, including changes waiting to sync. Choose the file location in Android's document picker and keep the file private. The export is for personal records; the app does not import it.
 
-Settings can also delete all Routine records after you type `DELETE`. This removes tasks, reviews, habits, books, and reading history from Supabase and this phone, then signs out. The sign-in account remains so it can be used again. Deletion needs an internet connection. Export first if you want to retain a copy.
+Settings can also delete all Routine records after you type `DELETE`. This removes current and older saved data from Supabase and this phone, then signs out. The sign-in account remains so it can be used again. Deletion needs an internet connection. Export first if you want to retain a copy.
 
 Pushes to `main` run the Android checks and emulator tests, then build and verify a signed release APK. Download `routine-signed-release-apk` from the successful GitHub Actions run. Release signing uses the four `ROUTINE_RELEASE_*` repository secrets; never commit a keystore or password. The release key is stored locally at `D:\CIBI\Personal\Routine-release-key.jks`, and its password is stored in a Windows DPAPI-protected file at `D:\CIBI\Personal\Routine-release-password.dpapi`. Back up both files securely. The password file can only be decrypted by the Windows account that created it; losing the key prevents signing future updates with the same identity.
 

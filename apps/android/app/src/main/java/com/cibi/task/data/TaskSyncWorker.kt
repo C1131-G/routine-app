@@ -37,7 +37,7 @@ class TaskSyncWorker(
             }
             app.tasks.sync(ownerId)
             app.habits.sync(ownerId)
-            app.reading.sync(ownerId)
+            app.weeklyReviews.sync(ownerId)
             Result.success()
         } catch (cancelled: CancellationException) {
             throw cancelled

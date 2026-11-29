@@ -32,9 +32,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.cibi.task.data.DailyReview
 import com.cibi.task.data.HabitRepository
-import com.cibi.task.data.ReadingRepository
 import com.cibi.task.data.Streak
 import com.cibi.task.data.TaskEntity
+import com.cibi.task.data.WeeklyReviewRepository
 import com.cibi.task.data.dailyStreak
 import com.cibi.task.data.habitStreak
 import com.cibi.task.data.weekStart
@@ -50,20 +50,16 @@ fun ProgressScreen(
     taskFlow: Flow<List<TaskEntity>>,
     reviewFlow: Flow<List<DailyReview>>,
     habits: HabitRepository,
-    reading: ReadingRepository,
+    weeklyReviews: WeeklyReviewRepository,
 ) {
     val habitFlow = remember(ownerId, habits) { habits.observeHabits(ownerId) }
     val checkinFlow = remember(ownerId, habits) { habits.observeCheckins(ownerId) }
-    val bookFlow = remember(ownerId, reading) { reading.observeBooks(ownerId) }
-    val entryFlow = remember(ownerId, reading) { reading.observeEntries(ownerId) }
-    val weeklyFlow = remember(ownerId, reading) { reading.observeWeeklyReviews(ownerId) }
+    val weeklyFlow = remember(ownerId, weeklyReviews) { weeklyReviews.observeWeeklyReviews(ownerId) }
     val tasks by taskFlow.collectAsState(initial = emptyList())
     val dailyReviews by reviewFlow.collectAsState(initial = emptyList())
     val habitList by habitFlow.collectAsState(initial = emptyList())
     val checkins by checkinFlow.collectAsState(initial = emptyList())
-    val books by bookFlow.collectAsState(initial = emptyList())
-    val entries by entryFlow.collectAsState(initial = emptyList())
-    val weeklyReviews by weeklyFlow.collectAsState(initial = emptyList())
+    val savedWeeklyReviews by weeklyFlow.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     val today by rememberLocalDate()
     val currentWeek = weekStart(today)
@@ -75,15 +71,13 @@ fun ProgressScreen(
             tasks,
             habitList,
             checkins,
-            entries,
             dailyReviews,
             through = minOf(end, today),
         )
-    val review = weeklyReviews.firstOrNull { it.weekStart == selectedWeek.toString() }
+    val review = savedWeeklyReviews.firstOrNull { it.weekStart == selectedWeek.toString() }
     var worked by remember(selectedWeek, review?.id) { mutableStateOf(review?.worked.orEmpty()) }
     var adjust by remember(selectedWeek, review?.id) { mutableStateOf(review?.adjust.orEmpty()) }
     var message by remember { mutableStateOf<String?>(null) }
-    val readingStreak = dailyStreak(entries.map { LocalDate.parse(it.entryDate) }.toSet(), today)
     val reviewStreak = dailyStreak(dailyReviews.map { LocalDate.parse(it.reviewDate) }.toSet(), today)
     val inWeek: (String) -> Boolean = { date -> LocalDate.parse(date) in selectedWeek..end }
 
@@ -93,7 +87,6 @@ fun ProgressScreen(
         Text("A clear view of what you showed up for.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(22.dp))
         Text("Streaks", style = MaterialTheme.typography.titleLarge)
-        StreakLine("Reading", readingStreak, "days")
         StreakLine("Daily reviews", reviewStreak, "days")
         habitList.filter { it.archivedAt == null }.forEach { habit ->
             StreakLine(habit.title, habitStreak(habit, checkins, today), "check-ins")
@@ -134,7 +127,6 @@ fun ProgressScreen(
         Spacer(Modifier.height(10.dp))
         WeeklyMetric("Tasks", "${summary.completedTasks} of ${summary.plannedTasks} completed")
         WeeklyMetric("Habits", "${summary.successfulHabitCheckins} of ${summary.scheduledHabitCheckins} scheduled check-ins")
-        WeeklyMetric("Reading", "${summary.pagesRead} pages across ${summary.readingDays} days")
         WeeklyMetric("Daily reviews", "${summary.dailyReviews} saved")
         Spacer(Modifier.height(18.dp))
         OutlinedTextField(
@@ -155,7 +147,7 @@ fun ProgressScreen(
         Button(
             onClick = {
                 scope.launch {
-                    reading.saveWeeklyReview(ownerId, selectedWeek.toString(), worked, adjust)
+                    weeklyReviews.saveWeeklyReview(ownerId, selectedWeek.toString(), worked, adjust)
                     message = "Weekly review saved on phone"
                 }
             },
@@ -170,7 +162,7 @@ fun ProgressScreen(
                 TextButton(onClick = {
                     scope.launch {
                         try {
-                            reading.resolveWeeklyConflict(review, true)
+                            weeklyReviews.resolveWeeklyConflict(review, true)
                             message = null
                         } catch (
                             _: Exception,
@@ -182,7 +174,7 @@ fun ProgressScreen(
                 TextButton(onClick = {
                     scope.launch {
                         try {
-                            reading.resolveWeeklyConflict(review, false)
+                            weeklyReviews.resolveWeeklyConflict(review, false)
                             message = null
                         } catch (
                             _: Exception,
@@ -191,15 +183,6 @@ fun ProgressScreen(
                         }
                     }
                 }) { Text("Use cloud") }
-            }
-        }
-        val takeaways = entries.filter { inWeek(it.entryDate) && it.learned.isNotBlank() }
-        if (takeaways.isNotEmpty()) {
-            Spacer(Modifier.height(22.dp))
-            Text("Reading takeaways", style = MaterialTheme.typography.titleMedium)
-            takeaways.sortedBy { it.entryDate }.forEach { entry ->
-                val title = books.firstOrNull { it.id == entry.bookId }?.title ?: "Book"
-                Text("${entry.entryDate} · $title: ${entry.learned}")
             }
         }
         val unfinished = tasks.filter { it.plannedDate?.let(inWeek) == true && !it.isDone && !it.incompleteReason.isNullOrBlank() }

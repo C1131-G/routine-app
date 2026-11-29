@@ -11,3 +11,5 @@ The product interview established this order: sign-in and offline daily planning
 | 5 | Polish, export and deletion, signed release | Complete |
 
 The Android phone smoke check is tracked separately from these implementation phases, as requested.
+
+The Library and book reading feature from Phase 4 was removed in version 0.5.3. The upgrade removes its local and Supabase tables. Weekly reviews remain.

@@ -8,9 +8,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 @Database(
     entities = [
         TaskEntity::class, DailyReview::class, HabitEntity::class, HabitCheckin::class,
-        BookEntity::class, ReadingEntry::class, WeeklyReview::class,
+        WeeklyReview::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class RoutineDatabase : RoomDatabase() {
@@ -22,12 +22,16 @@ abstract class RoutineDatabase : RoomDatabase() {
 
     abstract fun habitCheckins(): HabitCheckinDao
 
-    abstract fun books(): BookDao
-
-    abstract fun readingEntries(): ReadingEntryDao
-
     abstract fun weeklyReviews(): WeeklyReviewDao
 }
+
+val MIGRATION_4_5 =
+    object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("DROP TABLE IF EXISTS reading_entries")
+            db.execSQL("DROP TABLE IF EXISTS books")
+        }
+    }
 
 val MIGRATION_1_2 =
     object : Migration(1, 2) {

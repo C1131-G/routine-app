@@ -55,7 +55,7 @@ class ProgressMathTest {
     }
 
     @Test
-    fun readingStreakUsesDistinctDaysWithTodayGrace() {
+    fun dailyReviewStreakUsesDistinctDaysWithTodayGrace() {
         assertEquals(
             Streak(2, 2),
             dailyStreak(setOf(LocalDate.parse("2026-11-28"), LocalDate.parse("2026-11-29")), LocalDate.parse("2026-11-30")),
@@ -65,16 +65,14 @@ class ProgressMathTest {
     @Test
     fun weeklySummaryCountsSavedActivity() {
         val task = TaskEntity("task", "owner", "Walk", true, "2026-11-24T00:00:00Z", plannedDate = "2026-11-24")
-        val reading = ReadingEntry("entry", "owner", "book", "2026-11-24", 20, "A lesson", "2026-11-24T00:00:00Z")
         val review = DailyReview("review", "owner", "2026-11-24", "Good day", "2026-11-24T00:00:00Z")
         assertEquals(
-            WeeklySummary(1, 1, 5, 1, 20, 1, 1),
+            WeeklySummary(1, 1, 5, 1, 1),
             weeklySummary(
                 LocalDate.parse("2026-11-23"),
                 listOf(task),
                 listOf(habit),
                 listOf(checkin("2026-11-24", true)),
-                listOf(reading),
                 listOf(review),
             ),
         )
@@ -84,7 +82,7 @@ class ProgressMathTest {
     fun currentWeekOnlyCountsElapsedHabitDays() {
         val monday = LocalDate.parse("2026-11-30")
         assertEquals(monday, weekStart(monday.plusDays(3)))
-        val summary = weeklySummary(monday, emptyList(), listOf(habit), emptyList(), emptyList(), emptyList(), through = monday)
+        val summary = weeklySummary(monday, emptyList(), listOf(habit), emptyList(), emptyList(), through = monday)
         assertEquals(1, summary.scheduledHabitCheckins)
     }
 }

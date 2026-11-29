@@ -128,7 +128,7 @@ class MainActivity : FragmentActivity() {
                 tasks = if (client != null) ownerId?.let { app.tasks.observe(it) } else null,
                 reviews = if (client != null) ownerId?.let { app.tasks.observeReviews(it) } else null,
                 habitRepository = if (client != null && ownerId != null) app.habits else null,
-                readingRepository = if (client != null && ownerId != null) app.reading else null,
+                weeklyReviewRepository = if (client != null && ownerId != null) app.weeklyReviews else null,
                 onSignIn = ::signIn,
                 onUnlock = ::unlock,
                 onAddTask = ::addTask,
@@ -266,14 +266,14 @@ class MainActivity : FragmentActivity() {
         val client = app.supabase ?: return
         lifecycleScope.launch {
             busy = true
-            if (app.tasks.pendingCount(user) + app.habits.pendingCount(user) + app.reading.pendingCount(user) > 0) {
+            if (app.tasks.pendingCount(user) + app.habits.pendingCount(user) + app.weeklyReviews.pendingCount(user) > 0) {
                 message = "Sync your saved changes before signing out."
             } else {
                 try {
                     client.auth.signOut()
                     app.tasks.clear()
                     app.habits.clear()
-                    app.reading.clear()
+                    app.weeklyReviews.clear()
                     preferences.edit().clear().apply()
                     ownerId = null
                 } catch (_: Exception) {
