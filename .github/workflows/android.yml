@@ -52,3 +52,12 @@ jobs:
           arch: x86_64
           target: google_apis
           script: cd apps/android && ./gradlew :app:connectedDebugAndroidTest --no-daemon
+      - name: Upload emulator test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-test-report
+          path: |
+            apps/android/app/build/reports/androidTests/connected/debug/
+            apps/android/app/build/outputs/androidTest-results/connected/
+          if-no-files-found: ignore
