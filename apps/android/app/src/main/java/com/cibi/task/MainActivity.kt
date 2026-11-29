@@ -74,7 +74,7 @@ class MainActivity : FragmentActivity() {
                         SessionStatus.Initializing -> loading = true
                         is SessionStatus.RefreshFailure -> {
                             loading = false
-                            message = "Connection unavailable. Saved tasks remain on this phone."
+                            message = "Connection unavailable. Saved plans and habits remain on this phone."
                         }
                     }
                 }
@@ -93,6 +93,7 @@ class MainActivity : FragmentActivity() {
                 message = message,
                 tasks = if (client != null) ownerId?.let { app.tasks.observe(it) } else null,
                 reviews = if (client != null) ownerId?.let { app.tasks.observeReviews(it) } else null,
+                habitRepository = if (client != null && ownerId != null) app.habits else null,
                 onSignIn = ::signIn,
                 onUnlock = ::unlock,
                 onAddTask = ::addTask,
@@ -206,12 +207,13 @@ class MainActivity : FragmentActivity() {
         val client = app.supabase ?: return
         lifecycleScope.launch {
             busy = true
-            if (app.tasks.pendingCount(user) > 0) {
+            if (app.tasks.pendingCount(user) + app.habits.pendingCount(user) > 0) {
                 message = "Sync your saved changes before signing out."
             } else {
                 try {
                     client.auth.signOut()
                     app.tasks.clear()
+                    app.habits.clear()
                     preferences.edit().clear().apply()
                     ownerId = null
                 } catch (_: Exception) {

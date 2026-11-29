@@ -5,11 +5,15 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [TaskEntity::class, DailyReview::class], version = 2, exportSchema = true)
+@Database(entities = [TaskEntity::class, DailyReview::class, HabitEntity::class, HabitCheckin::class], version = 3, exportSchema = true)
 abstract class RoutineDatabase : RoomDatabase() {
     abstract fun tasks(): TaskDao
 
     abstract fun reviews(): ReviewDao
+
+    abstract fun habits(): HabitDao
+
+    abstract fun habitCheckins(): HabitCheckinDao
 }
 
 val MIGRATION_1_2 =
@@ -25,6 +29,23 @@ val MIGRATION_1_2 =
             db.execSQL(
                 "CREATE TABLE IF NOT EXISTS daily_reviews (id TEXT NOT NULL PRIMARY KEY, ownerId TEXT NOT NULL, " +
                     "reviewDate TEXT NOT NULL, note TEXT NOT NULL, updatedAt TEXT NOT NULL, pending INTEGER NOT NULL, lastSyncedAt TEXT)",
+            )
+        }
+    }
+
+val MIGRATION_2_3 =
+    object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS habits (id TEXT NOT NULL PRIMARY KEY, ownerId TEXT NOT NULL, " +
+                    "title TEXT NOT NULL, kind TEXT NOT NULL, cue TEXT NOT NULL, daysMask INTEGER NOT NULL, " +
+                    "startDate TEXT NOT NULL, archivedAt TEXT, updatedAt TEXT NOT NULL, pending INTEGER NOT NULL, " +
+                    "conflict INTEGER NOT NULL, lastSyncedAt TEXT)",
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS habit_checkins (id TEXT NOT NULL PRIMARY KEY, ownerId TEXT NOT NULL, " +
+                    "habitId TEXT NOT NULL, checkinDate TEXT NOT NULL, succeeded INTEGER NOT NULL, note TEXT NOT NULL, " +
+                    "updatedAt TEXT NOT NULL, pending INTEGER NOT NULL, conflict INTEGER NOT NULL, lastSyncedAt TEXT)",
             )
         }
     }
