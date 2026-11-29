@@ -28,6 +28,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -37,7 +38,6 @@ import androidx.compose.ui.unit.dp
 import com.cibi.task.data.DailyReview
 import com.cibi.task.data.TaskEntity
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -59,7 +59,9 @@ fun PlanningScreen(
     onSignOut: () -> Unit,
 ) {
     val allTasks by taskFlow.collectAsState(initial = emptyList())
-    val reviewState by reviewFlow.map<List<DailyReview>, List<DailyReview>?> { it }.collectAsState(initial = null)
+    val reviewState by produceState<List<DailyReview>?>(initialValue = null, reviewFlow) {
+        reviewFlow.collect { value = it }
+    }
     val reviews = reviewState.orEmpty()
     val today = remember { LocalDate.now() }
     var selected by remember { mutableStateOf(today) }
