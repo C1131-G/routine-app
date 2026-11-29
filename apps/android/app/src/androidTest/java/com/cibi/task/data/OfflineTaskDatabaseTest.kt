@@ -16,36 +16,33 @@ import java.util.UUID
 @RunWith(AndroidJUnit4::class)
 class OfflineTaskDatabaseTest {
     @Test
-    fun readingAndWeeklyReflectionCanBeCorrectedOffline() {
+    fun weeklyReflectionCanBeCorrectedOffline() {
         runBlocking {
             val context = ApplicationProvider.getApplicationContext<Context>()
-            val name = "reading-test-${UUID.randomUUID()}.db"
+            val name = "weekly-review-test-${UUID.randomUUID()}.db"
             val owner = UUID.randomUUID().toString()
             val client = createSupabaseClient("https://example.supabase.co", "test") { install(Postgrest) }
             try {
                 Room.databaseBuilder(context, RoutineDatabase::class.java, name).build().also { database ->
                     val repository =
-                        ReadingRepository(
-                            database.books(),
-                            database.readingEntries(),
+                        WeeklyReviewRepository(
                             database.weeklyReviews(),
                             client,
                         ) {}
-                    repository.addBook(owner, "Deep Work", "Cal Newport", 300)
-                    val book = database.books().all(owner).single()
-                    repository.logReading(book, "2026-11-24", 20, "Focus")
-                    repository.logReading(book, "2026-11-24", 25, "Long blocks of focus")
-                    repository.saveWeeklyReview(owner, "2026-11-23", "Read consistently", "Plan earlier")
-                    repository.saveWeeklyReview(owner, "2026-11-23", "Read four days", "Plan earlier")
+                    repository.saveWeeklyReview(owner, "2026-11-23", "Worked consistently", "Plan earlier")
+                    repository.saveWeeklyReview(owner, "2026-11-23", "Completed four days", "Plan earlier")
                     database.close()
                 }
                 Room.databaseBuilder(context, RoutineDatabase::class.java, name).build().also { database ->
-                    val entry = database.readingEntries().all(owner).single()
-                    assertEquals(25, entry.pagesRead)
-                    assertEquals("Long blocks of focus", entry.learned)
-                    assertTrue(entry.pending)
+                    assertTrue(
+                        database
+                            .weeklyReviews()
+                            .all(owner)
+                            .single()
+                            .pending,
+                    )
                     assertEquals(
-                        "Read four days",
+                        "Completed four days",
                         database
                             .weeklyReviews()
                             .all(owner)
@@ -61,7 +58,7 @@ class OfflineTaskDatabaseTest {
     }
 
     @Test
-    fun phaseThreeHabitDataSurvivesReadingMigration() {
+    fun phaseThreeHabitDataSurvivesUpgrade() {
         runBlocking {
             val context = ApplicationProvider.getApplicationContext<Context>()
             val name = "phase3-migration-${UUID.randomUUID()}.db"
@@ -98,18 +95,22 @@ class OfflineTaskDatabaseTest {
                     old.version = 3
                     old.close()
                 }
-                Room.databaseBuilder(context, RoutineDatabase::class.java, name).addMigrations(MIGRATION_3_4).build().also { database ->
-                    assertEquals(
-                        "Walk",
-                        database
-                            .habits()
-                            .all(owner)
-                            .single()
-                            .title,
-                    )
-                    assertTrue(database.books().all(owner).isEmpty())
-                    database.close()
-                }
+                Room
+                    .databaseBuilder(context, RoutineDatabase::class.java, name)
+                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5)
+                    .build()
+                    .also { database ->
+                        assertEquals(
+                            "Walk",
+                            database
+                                .habits()
+                                .all(owner)
+                                .single()
+                                .title,
+                        )
+                        assertTrue(database.weeklyReviews().all(owner).isEmpty())
+                        database.close()
+                    }
             } finally {
                 assertTrue(context.deleteDatabase(name))
             }
@@ -219,7 +220,7 @@ class OfflineTaskDatabaseTest {
                 }
                 Room
                     .databaseBuilder(context, RoutineDatabase::class.java, name)
-                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .build()
                     .also { database ->
                         val task = database.tasks().all(owner).single()
@@ -312,7 +313,7 @@ class OfflineTaskDatabaseTest {
                 }
                 Room
                     .databaseBuilder(context, RoutineDatabase::class.java, name)
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .build()
                     .also { database ->
                         val task = database.tasks().all(owner).single()

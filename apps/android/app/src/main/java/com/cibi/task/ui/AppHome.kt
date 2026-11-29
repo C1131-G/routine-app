@@ -11,7 +11,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Insights
-import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.AlertDialog
@@ -34,8 +33,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.cibi.task.data.DailyReview
 import com.cibi.task.data.HabitRepository
-import com.cibi.task.data.ReadingRepository
 import com.cibi.task.data.TaskEntity
+import com.cibi.task.data.WeeklyReviewRepository
 import kotlinx.coroutines.flow.Flow
 
 @Composable
@@ -44,7 +43,7 @@ fun AppHome(
     taskFlow: Flow<List<TaskEntity>>,
     reviewFlow: Flow<List<DailyReview>>,
     habits: HabitRepository,
-    reading: ReadingRepository,
+    weeklyReviews: WeeklyReviewRepository,
     message: String?,
     onAddTask: (String, String, String?, String) -> Unit,
     onEditTask: (TaskEntity, String, String, String?, String) -> Unit,
@@ -59,8 +58,8 @@ fun AppHome(
     busy: Boolean,
 ) {
     var tab by remember { mutableStateOf(0) }
-    val tabs = listOf("Today", "Habits", "Library", "Progress", "Settings")
-    val icons = listOf(Icons.Filled.Today, Icons.Filled.AutoAwesome, Icons.Filled.MenuBook, Icons.Filled.Insights, Icons.Filled.Settings)
+    val tabs = listOf("Today", "Habits", "Progress", "Settings")
+    val icons = listOf(Icons.Filled.Today, Icons.Filled.AutoAwesome, Icons.Filled.Insights, Icons.Filled.Settings)
     Scaffold(
         bottomBar = {
             NavigationBar {
@@ -91,8 +90,7 @@ fun AppHome(
                         onSync,
                     )
                 1 -> HabitsScreen(ownerId, habits)
-                2 -> LibraryScreen(ownerId, reading)
-                3 -> ProgressScreen(ownerId, taskFlow, reviewFlow, habits, reading)
+                2 -> ProgressScreen(ownerId, taskFlow, reviewFlow, habits, weeklyReviews)
                 else -> SettingsScreen(message, onSync, onSignOut, onExport, onDeleteData, busy)
             }
         }
@@ -117,7 +115,7 @@ private fun SettingsScreen(
         Card(modifier = Modifier.fillMaxWidth().padding(top = 24.dp)) {
             Column(modifier = Modifier.padding(20.dp)) {
                 Text("Your data", style = MaterialTheme.typography.titleLarge)
-                Text("Plans, habits, books, and reviews are saved on this phone and synced when connected.")
+                Text("Plans, habits, and reviews are saved on this phone and synced when connected.")
                 TextButton(onClick = onSync, enabled = !busy) { Text("Sync now") }
                 TextButton(onClick = onExport, enabled = !busy) { Text("Export all data") }
                 Text(
@@ -145,7 +143,7 @@ private fun SettingsScreen(
             text = {
                 Column {
                     Text(
-                        "This removes your tasks, reviews, habits, books, and reading history. Export first if you want a copy. Type DELETE to confirm.",
+                        "This removes your tasks, reviews, habits, and older saved data. Export first if you want a copy. Type DELETE to confirm.",
                     )
                     OutlinedTextField(
                         value = confirmation,

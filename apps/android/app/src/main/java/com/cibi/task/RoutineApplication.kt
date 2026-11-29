@@ -6,9 +6,10 @@ import com.cibi.task.data.HabitRepository
 import com.cibi.task.data.MIGRATION_1_2
 import com.cibi.task.data.MIGRATION_2_3
 import com.cibi.task.data.MIGRATION_3_4
-import com.cibi.task.data.ReadingRepository
+import com.cibi.task.data.MIGRATION_4_5
 import com.cibi.task.data.RoutineDatabase
 import com.cibi.task.data.TaskRepository
+import com.cibi.task.data.WeeklyReviewRepository
 import com.cibi.task.data.clearAllData
 import com.cibi.task.data.exportJson
 import io.github.jan.supabase.SupabaseClient
@@ -31,7 +32,7 @@ class RoutineApplication : Application() {
     private val database by lazy {
         Room
             .databaseBuilder(this, RoutineDatabase::class.java, "routine.db")
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
             .build()
     }
 
@@ -43,10 +44,8 @@ class RoutineApplication : Application() {
         HabitRepository(database.habits(), database.habitCheckins(), requireNotNull(supabase), tasks::scheduleSync)
     }
 
-    val reading: ReadingRepository by lazy {
-        ReadingRepository(
-            database.books(),
-            database.readingEntries(),
+    val weeklyReviews: WeeklyReviewRepository by lazy {
+        WeeklyReviewRepository(
             database.weeklyReviews(),
             requireNotNull(supabase),
             tasks::scheduleSync,

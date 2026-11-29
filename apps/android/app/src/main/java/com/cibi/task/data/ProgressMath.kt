@@ -74,8 +74,6 @@ data class WeeklySummary(
     val completedTasks: Int,
     val scheduledHabitCheckins: Int,
     val successfulHabitCheckins: Int,
-    val pagesRead: Int,
-    val readingDays: Int,
     val dailyReviews: Int,
 )
 
@@ -84,13 +82,11 @@ fun weeklySummary(
     tasks: List<TaskEntity>,
     habits: List<HabitEntity>,
     checkins: List<HabitCheckin>,
-    reading: List<ReadingEntry>,
     reviews: List<DailyReview>,
     through: LocalDate = start.plusDays(6),
 ): WeeklySummary {
     val end = start.plusDays(6)
     val weekTasks = tasks.filter { it.plannedDate?.let { date -> LocalDate.parse(date) in start..end } == true }
-    val weekReading = reading.filter { LocalDate.parse(it.entryDate) in start..end }
     val days = (0L..6L).map { start.plusDays(it) }.filter { it <= through }
     val scheduled = habits.sumOf { habit -> days.count { isHabitScheduled(habit, it) } }
     val success =
@@ -104,8 +100,6 @@ fun weeklySummary(
         completedTasks = weekTasks.count { it.isDone },
         scheduledHabitCheckins = scheduled,
         successfulHabitCheckins = success,
-        pagesRead = weekReading.sumOf { it.pagesRead },
-        readingDays = weekReading.map { it.entryDate }.distinct().size,
         dailyReviews = reviews.count { LocalDate.parse(it.reviewDate) in start..end },
     )
 }

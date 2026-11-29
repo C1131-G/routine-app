@@ -29,19 +29,15 @@ class RoutineExportTest {
                     HabitEntity("habit", owner, "Walk", "build", "Morning", 127, "2026-11-29", updatedAt = "2026-11-29T00:00:00Z"),
                 )
                 database.habitCheckins().upsert(HabitCheckin("checkin", owner, "habit", "2026-11-29", true, "Done", "2026-11-29T00:00:00Z"))
-                database.books().upsert(BookEntity("book", owner, "Book", "Author", 100, "reading", "2026-11-29T00:00:00Z"))
-                database.readingEntries().upsert(ReadingEntry("entry", owner, "book", "2026-11-29", 10, "Learned", "2026-11-29T00:00:00Z"))
                 database.weeklyReviews().upsert(WeeklyReview("week", owner, "2026-11-23", "Good", "Earlier", "2026-11-29T00:00:00Z"))
 
                 val export = Json.decodeFromString<RoutineExport>(database.exportJson(owner))
-                assertEquals(1, export.formatVersion)
+                assertEquals(2, export.formatVersion)
                 assertEquals("Plan", export.tasks.single().title)
                 assertTrue(export.tasks.single().pending)
                 assertEquals("Reflected", export.dailyReviews.single().note)
                 assertEquals("Walk", export.habits.single().title)
                 assertEquals("Done", export.habitCheckins.single().note)
-                assertEquals("Book", export.books.single().title)
-                assertEquals("Learned", export.readingEntries.single().learned)
                 assertEquals("Good", export.weeklyReviews.single().worked)
 
                 database.clearAllData()
@@ -50,8 +46,6 @@ class RoutineExportTest {
                 assertTrue(database.reviews().all(owner).isEmpty())
                 assertTrue(database.habits().all(owner).isEmpty())
                 assertTrue(database.habitCheckins().all(owner).isEmpty())
-                assertTrue(database.books().all(owner).isEmpty())
-                assertTrue(database.readingEntries().all(owner).isEmpty())
                 assertTrue(database.weeklyReviews().all(owner).isEmpty())
             } finally {
                 database.close()
