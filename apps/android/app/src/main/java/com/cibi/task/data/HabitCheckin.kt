@@ -5,6 +5,7 @@ import androidx.room.PrimaryKey
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+@Serializable
 @Entity(tableName = "habit_checkins")
 data class HabitCheckin(
     @PrimaryKey val id: String,

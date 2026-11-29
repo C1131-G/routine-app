@@ -4,10 +4,24 @@ package com.cibi.task.ui
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Today
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,9 +54,13 @@ fun AppHome(
     onResolveConflict: (TaskEntity, Boolean) -> Unit,
     onSync: () -> Unit,
     onSignOut: () -> Unit,
+    onExport: () -> Unit,
+    onDeleteData: () -> Unit,
+    busy: Boolean,
 ) {
     var tab by remember { mutableStateOf(0) }
     val tabs = listOf("Today", "Habits", "Library", "Progress", "Settings")
+    val icons = listOf(Icons.Filled.Today, Icons.Filled.AutoAwesome, Icons.Filled.MenuBook, Icons.Filled.Insights, Icons.Filled.Settings)
     Scaffold(
         bottomBar = {
             NavigationBar {
@@ -50,7 +68,7 @@ fun AppHome(
                     NavigationBarItem(
                         selected = tab == index,
                         onClick = { tab = index },
-                        icon = { Text(listOf("◉", "✦", "▤", "◔", "⚙")[index]) },
+                        icon = { Icon(icons[index], contentDescription = null) },
                         label = { Text(title) },
                     )
                 }
@@ -71,12 +89,11 @@ fun AppHome(
                         onToggleTask,
                         onResolveConflict,
                         onSync,
-                        onSignOut,
                     )
                 1 -> HabitsScreen(ownerId, habits)
                 2 -> LibraryScreen(ownerId, reading)
                 3 -> ProgressScreen(ownerId, taskFlow, reviewFlow, habits, reading)
-                else -> SettingsScreen(message, onSync, onSignOut)
+                else -> SettingsScreen(message, onSync, onSignOut, onExport, onDeleteData, busy)
             }
         }
     }
@@ -87,12 +104,69 @@ private fun SettingsScreen(
     message: String?,
     onSync: () -> Unit,
     onSignOut: () -> Unit,
+    onExport: () -> Unit,
+    onDeleteData: () -> Unit,
+    busy: Boolean,
 ) {
-    Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
+    var confirmDelete by remember { mutableStateOf(false) }
+    var confirmation by remember { mutableStateOf("") }
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)) {
         Text("Settings", style = MaterialTheme.typography.headlineLarge)
-        Text("Your plans, habits, and reading are saved on this phone and synced when connected.")
+        Text("Your space, your records.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (message != null) Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        TextButton(onClick = onSync) { Text("Sync now") }
-        TextButton(onClick = onSignOut) { Text("Sign out") }
+        Card(modifier = Modifier.fillMaxWidth().padding(top = 24.dp)) {
+            Column(modifier = Modifier.padding(20.dp)) {
+                Text("Your data", style = MaterialTheme.typography.titleLarge)
+                Text("Plans, habits, books, and reviews are saved on this phone and synced when connected.")
+                TextButton(onClick = onSync, enabled = !busy) { Text("Sync now") }
+                TextButton(onClick = onExport, enabled = !busy) { Text("Export all data") }
+                Text(
+                    "The export includes unsynced changes. Keep the JSON file private.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Card(modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
+            Column(modifier = Modifier.padding(20.dp)) {
+                Text("Account", style = MaterialTheme.typography.titleLarge)
+                TextButton(onClick = onSignOut, enabled = !busy) { Text("Sign out") }
+                OutlinedButton(onClick = { confirmDelete = true }, enabled = !busy) { Text("Delete all Routine data") }
+                Text(
+                    "Deletes your records from this phone and Supabase. Your sign-in account stays available.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { if (!busy) confirmDelete = false },
+            title = { Text("Delete all Routine data?") },
+            text = {
+                Column {
+                    Text(
+                        "This removes your tasks, reviews, habits, books, and reading history. Export first if you want a copy. Type DELETE to confirm.",
+                    )
+                    OutlinedTextField(
+                        value = confirmation,
+                        onValueChange = { confirmation = it },
+                        label = { Text("Type DELETE") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmDelete = false
+                        confirmation = ""
+                        onDeleteData()
+                    },
+                    enabled = !busy && confirmation == "DELETE",
+                ) { Text("Delete data", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+        )
     }
 }

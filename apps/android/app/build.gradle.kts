@@ -9,6 +9,12 @@ plugins {
     id("org.jlleitschuh.gradle.ktlint")
 }
 
+val releaseStorePath = System.getenv("ROUTINE_RELEASE_STORE_FILE")
+val releaseStorePassword = System.getenv("ROUTINE_RELEASE_STORE_PASSWORD")
+val releaseKeyAlias = System.getenv("ROUTINE_RELEASE_KEY_ALIAS")
+val releaseKeyPassword = System.getenv("ROUTINE_RELEASE_KEY_PASSWORD")
+val releaseSigningReady = listOf(releaseStorePath, releaseStorePassword, releaseKeyAlias, releaseKeyPassword).all { !it.isNullOrBlank() }
+
 android {
     namespace = "com.cibi.task"
     compileSdk = 36
@@ -18,16 +24,28 @@ android {
         minSdk = 26
         targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.5.0"
         buildConfigField("String", "SUPABASE_URL", "\"${System.getenv("ROUTINE_SUPABASE_URL") ?: ""}\"")
         buildConfigField("String", "SUPABASE_KEY", "\"${System.getenv("ROUTINE_SUPABASE_PUBLISHABLE_KEY") ?: ""}\"")
+    }
+
+    if (releaseSigningReady) {
+        signingConfigs {
+            create("routineRelease") {
+                storeFile = file(requireNotNull(releaseStorePath))
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (releaseSigningReady) signingConfig = signingConfigs.getByName("routineRelease")
         }
     }
 
@@ -53,6 +71,7 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.11.0")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.compose.ui:ui-tooling-preview")
     debugImplementation("androidx.compose.ui:ui-tooling")
     implementation("androidx.fragment:fragment-ktx:1.8.9")

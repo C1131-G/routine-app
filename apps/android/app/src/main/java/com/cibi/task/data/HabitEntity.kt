@@ -6,6 +6,7 @@ import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+@Serializable
 @Entity(tableName = "habits")
 data class HabitEntity(
     @PrimaryKey val id: String,

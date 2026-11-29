@@ -16,12 +16,17 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
+import androidx.work.WorkManager
 import com.cibi.task.data.TaskEntity
 import com.cibi.task.ui.RoutineScreen
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.status.SessionStatus
+import io.github.jan.supabase.postgrest.postgrest
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.LocalDate
 
 class MainActivity : FragmentActivity() {
     private var ownerId by mutableStateOf<String?>(null)
@@ -36,6 +41,28 @@ class MainActivity : FragmentActivity() {
     private val credentialResult =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             if (it.resultCode == Activity.RESULT_OK) unlockSucceeded()
+        }
+
+    private val exportResult =
+        registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+            val user = ownerId ?: return@registerForActivityResult
+            if (uri == null) return@registerForActivityResult
+            lifecycleScope.launch {
+                busy = true
+                try {
+                    val json = app.exportJson(user)
+                    withContext(Dispatchers.IO) {
+                        contentResolver.openOutputStream(uri, "wt")?.use { output ->
+                            output.write(json.toByteArray(Charsets.UTF_8))
+                        } ?: error("Could not open export file")
+                    }
+                    message = "Export saved. Keep this file private; it contains your notes."
+                } catch (_: Exception) {
+                    message = "Could not save the export. Choose another location and try again."
+                } finally {
+                    busy = false
+                }
+            }
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -105,6 +132,8 @@ class MainActivity : FragmentActivity() {
                 onResolveConflict = ::resolveConflict,
                 onSync = { app.tasks.scheduleSync() },
                 onSignOut = ::signOut,
+                onExport = { exportResult.launch("routine-${LocalDate.now()}.json") },
+                onDeleteData = ::deleteData,
             )
         }
     }
@@ -223,6 +252,36 @@ class MainActivity : FragmentActivity() {
                 }
             }
             busy = false
+        }
+    }
+
+    private fun deleteData() {
+        ownerId ?: return
+        val client = app.supabase ?: return
+        if (busy) return
+        lifecycleScope.launch {
+            busy = true
+            preferences.edit().putBoolean("deleting-data", true).apply()
+            try {
+                withContext(Dispatchers.IO) {
+                    WorkManager
+                        .getInstance(this@MainActivity)
+                        .cancelUniqueWork("routine-task-sync")
+                        .result
+                        .get()
+                }
+                client.postgrest.rpc("delete_my_routine_data")
+                app.clearAllData()
+                client.auth.signOut()
+                preferences.edit().clear().apply()
+                ownerId = null
+                message = "Your Routine data was deleted."
+            } catch (_: Exception) {
+                message = "Deletion could not finish. Connect to the internet and try again."
+            } finally {
+                preferences.edit().remove("deleting-data").apply()
+                busy = false
+            }
         }
     }
 

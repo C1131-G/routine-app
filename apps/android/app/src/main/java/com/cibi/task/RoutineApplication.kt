@@ -9,6 +9,8 @@ import com.cibi.task.data.MIGRATION_3_4
 import com.cibi.task.data.ReadingRepository
 import com.cibi.task.data.RoutineDatabase
 import com.cibi.task.data.TaskRepository
+import com.cibi.task.data.clearAllData
+import com.cibi.task.data.exportJson
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.createSupabaseClient
@@ -50,4 +52,8 @@ class RoutineApplication : Application() {
             tasks::scheduleSync,
         )
     }
+
+    suspend fun exportJson(ownerId: String) = database.exportJson(ownerId)
+
+    suspend fun clearAllData() = database.clearAllData()
 }
