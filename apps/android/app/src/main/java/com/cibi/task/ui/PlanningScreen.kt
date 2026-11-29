@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -131,6 +132,15 @@ fun PlanningScreen(
                 reviewMode = false
             }) { Text("Next") }
         }
+        CalendarPickerButton(
+            date = selected,
+            onDateSelected = {
+                selected = it
+                reviewMode = false
+            },
+            label = "Choose date",
+            modifier = Modifier.fillMaxWidth(),
+        )
         if (message != null) Text(message, color = MaterialTheme.colorScheme.error)
         Spacer(Modifier.height(22.dp))
         Text("Your plan", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
@@ -188,18 +198,20 @@ fun PlanningScreen(
             onDismissRequest = { editing = null },
             title = { Text("Edit task") },
             text = {
-                TaskEditor(
-                    key = task.id,
-                    initialTitle = task.title,
-                    initialDate = task.plannedDate ?: selected.toString(),
-                    initialTime = task.dueTime,
-                    initialFrequency = task.frequency,
-                    submitLabel = "Save changes",
-                    onSubmit = { title, day, time, frequency ->
-                        onEditTask(task, title, day, time, frequency)
-                        editing = null
-                    },
-                )
+                Column(modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                    TaskEditor(
+                        key = task.id,
+                        initialTitle = task.title,
+                        initialDate = task.plannedDate ?: selected.toString(),
+                        initialTime = task.dueTime,
+                        initialFrequency = task.frequency,
+                        submitLabel = "Save changes",
+                        onSubmit = { title, day, time, frequency ->
+                            onEditTask(task, title, day, time, frequency)
+                            editing = null
+                        },
+                    )
+                }
             },
             confirmButton = { TextButton(onClick = { editing = null }) { Text("Close") } },
         )
@@ -269,20 +281,17 @@ private fun TaskEditor(
     onSubmit: (String, String, String?, String) -> Unit,
 ) {
     var title by remember(key) { mutableStateOf(initialTitle) }
-    var date by remember(key) { mutableStateOf(initialDate) }
-    var time by remember(key) { mutableStateOf(initialTime?.take(5).orEmpty()) }
+    var date by remember(key) { mutableStateOf(LocalDate.parse(initialDate)) }
+    var time by remember(key) { mutableStateOf(initialTime?.let { LocalTime.parse(it.take(5)) }) }
     var frequency by remember(key) { mutableStateOf(initialFrequency) }
-    val validDate = runCatching { LocalDate.parse(date) }.isSuccess
-    val validTime = time.isBlank() || runCatching { LocalTime.parse(time) }.isSuccess
     Column {
         OutlinedTextField(title, { title = it.take(240) }, label = { Text("Task") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(date, {
-                date = it.take(10)
-            }, label = { Text("Date YYYY-MM-DD") }, modifier = Modifier.weight(1f), singleLine = true, isError = !validDate)
-            OutlinedTextField(time, {
-                time = it.take(5)
-            }, label = { Text("Time HH:mm") }, modifier = Modifier.weight(0.7f), singleLine = true, isError = !validTime)
+        Text("Date", style = MaterialTheme.typography.labelLarge)
+        CalendarPickerButton(date = date, onDateSelected = { date = it }, modifier = Modifier.fillMaxWidth())
+        Text("Time (optional)", style = MaterialTheme.typography.labelLarge)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ClockPickerButton(time = time, onTimeSelected = { time = it })
+            if (time != null) TextButton(onClick = { time = null }) { Text("Clear time") }
         }
         Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             frequencies.forEach { choice ->
@@ -291,10 +300,10 @@ private fun TaskEditor(
         }
         Button(
             onClick = {
-                onSubmit(title.trim(), date, time.ifBlank { null }, frequency)
+                onSubmit(title.trim(), date.toString(), time?.toString(), frequency)
                 title = ""
             },
-            enabled = title.isNotBlank() && validDate && validTime,
+            enabled = title.isNotBlank(),
             modifier = Modifier.fillMaxWidth(),
         ) { Text(submitLabel) }
     }

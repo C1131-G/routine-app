@@ -38,6 +38,8 @@ The app saves tasks in Room first and queues network-constrained WorkManager syn
 
 Pick a date with Previous, Today, or Next. Add tasks with a local time and a repeat schedule (once, daily, weekdays, or weekly). Edit tasks to change their date, time, and schedule. In the evening, open Review this day and save a reason for every unfinished task. Finish review to save the daily note and prepare tomorrow's plan. The app opens yesterday's unfinished review when you return the next day. Completed repeats create a new task for the next scheduled day; unfinished one-time tasks carry forward. Reviews and task changes are saved on the phone before background sync.
 
+Use the calendar to jump to a plan date and the clock to set or clear an optional task time. Habits, reading history, and weekly reviews also offer calendar selection.
+
 The Phase 2 SQL migration adds task planning fields and a private `daily_reviews` table. Android Room migrates the Phase 1 task database in place.
 
 ## Habits

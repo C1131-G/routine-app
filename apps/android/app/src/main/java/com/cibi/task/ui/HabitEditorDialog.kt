@@ -37,8 +37,7 @@ fun HabitEditorDialog(
     var kind by remember(key) { mutableStateOf(habit?.kind ?: "build") }
     var cue by remember(key) { mutableStateOf(habit?.cue.orEmpty()) }
     var mask by remember(key) { mutableIntStateOf(habit?.daysMask ?: 127) }
-    var startDate by remember(key) { mutableStateOf(habit?.startDate ?: LocalDate.now().toString()) }
-    val validDate = runCatching { LocalDate.parse(startDate) }.isSuccess
+    var startDate by remember(key) { mutableStateOf(habit?.startDate?.let(LocalDate::parse) ?: LocalDate.now()) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (habit == null) "Create a habit" else "Edit habit") },
@@ -62,14 +61,8 @@ fun HabitEditorDialog(
                     modifier = Modifier.fillMaxWidth(),
                     maxLines = 2,
                 )
-                OutlinedTextField(
-                    startDate,
-                    { startDate = it.take(10) },
-                    label = { Text("Start date YYYY-MM-DD") },
-                    modifier = Modifier.fillMaxWidth(),
-                    isError = !validDate,
-                    singleLine = true,
-                )
+                Text("Start date")
+                CalendarPickerButton(date = startDate, onDateSelected = { startDate = it }, modifier = Modifier.fillMaxWidth())
                 Text("Days to check in")
                 Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").forEachIndexed { index, day ->
@@ -85,8 +78,8 @@ fun HabitEditorDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = { onSave(title.trim(), kind, cue.trim(), mask, startDate) },
-                enabled = title.isNotBlank() && mask != 0 && validDate,
+                onClick = { onSave(title.trim(), kind, cue.trim(), mask, startDate.toString()) },
+                enabled = title.isNotBlank() && mask != 0,
             ) { Text("Save") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },

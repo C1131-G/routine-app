@@ -199,7 +199,13 @@ private fun BookDetail(
         Text("Daily reading", style = MaterialTheme.typography.titleLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedButton(onClick = { day = day.minusDays(1) }) { Text("Previous") }
-            Text(day.format(DateTimeFormatter.ofPattern("d MMM")), modifier = Modifier.weight(1f))
+            CalendarPickerButton(
+                date = day,
+                onDateSelected = { day = it },
+                label = day.format(DateTimeFormatter.ofPattern("d MMM")),
+                maxDate = today,
+                modifier = Modifier.weight(1f),
+            )
             OutlinedButton(onClick = { day = day.plusDays(1) }, enabled = day < today) { Text("Next") }
         }
         OutlinedTextField(
