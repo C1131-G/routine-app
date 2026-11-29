@@ -175,7 +175,18 @@ private fun LoginScreen(
         )
         if (message != null) {
             Spacer(Modifier.height(12.dp))
-            Text(message, color = MaterialTheme.colorScheme.error)
+            Text(
+                message,
+                color =
+                    if (message.startsWith(
+                            "Your Routine data was deleted",
+                        )
+                    ) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.error
+                    },
+            )
         }
         Spacer(Modifier.height(24.dp))
         Button(

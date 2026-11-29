@@ -262,6 +262,8 @@ class MainActivity : FragmentActivity() {
         lifecycleScope.launch {
             busy = true
             preferences.edit().putBoolean("deleting-data", true).apply()
+            var remoteDeleted = false
+            var localCleared = false
             try {
                 withContext(Dispatchers.IO) {
                     WorkManager
@@ -271,15 +273,22 @@ class MainActivity : FragmentActivity() {
                         .get()
                 }
                 client.postgrest.rpc("delete_my_routine_data")
+                remoteDeleted = true
                 app.clearAllData()
+                localCleared = true
                 client.auth.signOut()
                 preferences.edit().clear().apply()
                 ownerId = null
                 message = "Your Routine data was deleted."
             } catch (_: Exception) {
-                message = "Deletion could not finish. Connect to the internet and try again."
+                message =
+                    when {
+                        !remoteDeleted -> "Deletion could not be confirmed. Sync is paused; reconnect and retry deletion."
+                        !localCleared -> "Online data was deleted, but phone cleanup failed. Retry deletion before syncing."
+                        else -> "Your data was deleted, but sign out failed. Try signing out again."
+                    }
             } finally {
-                preferences.edit().remove("deleting-data").apply()
+                if (localCleared) preferences.edit().remove("deleting-data").apply()
                 busy = false
             }
         }
