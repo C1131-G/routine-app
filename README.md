@@ -17,6 +17,23 @@ pnpm install
 pnpm check
 ```
 
+## Supabase setup
+
+Phase 1 uses a private Supabase project and a single account created in the Supabase dashboard. In **Authentication → Users**, add that account and confirm its email. The Android app only offers sign in; it has no signup or password reset flow.
+
+Apply the SQL in `supabase/migrations` to the project with the Supabase CLI, or run the migration in the dashboard SQL editor. The `tasks` table enables row level security and restricts every operation to the signed-in user. Never place a service role key in the app.
+
+Set these variables for the build:
+
+```sh
+ROUTINE_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+ROUTINE_SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
+```
+
+Use the project URL and publishable key from **Project Settings → API Keys**. These values are embedded in the APK; the publishable key is intended to be public. The app shows a setup message when either value is missing. Set both as GitHub Actions repository variables with the names above to produce a usable CI APK.
+
+The app saves tasks in Room first and queues network-constrained WorkManager sync. It restores the signed-in session, then asks for a biometric or phone screen lock when returning after five minutes. Sign out is held while local edits are unsynced.
+
 The debug APK is written to `apps/android/app/build/outputs/apk/debug/`.
 
 Open `apps/android` in Android Studio to run on an emulator or connected Android device. From the repository root, `pnpm --filter @task/android install:device` installs the debug build to a connected device.
@@ -26,7 +43,7 @@ Open `apps/android` in Android Studio to run on an emulator or connected Android
 - `pnpm format`: apply ktlint formatting to app Kotlin source and its Gradle Kotlin script
 - `pnpm format:check`: check Kotlin formatting
 - `pnpm lint`: run Android Lint
-- `pnpm test`: run local JUnit unit tests (the starter has no product logic to test yet)
+- `pnpm test`: run local JUnit unit tests
 - `pnpm build`: build the debug APK
 - `pnpm check`: run all four checks in order
 
@@ -38,4 +55,4 @@ GitHub Actions runs `pnpm check` on pushes and pull requests, and uploads the de
 - `scripts/gradle.mjs`: cross-platform bridge from pnpm to Gradle
 - `packages`: workspace for future shared packages
 
-Edit the app in `apps/android/app/src/main/java/com/cibi/task/MainActivity.kt`.
+The app starts in `apps/android/app/src/main/java/com/cibi/task/MainActivity.kt`. Local and remote task storage is in the `data` package. The screens are in `ui`.
