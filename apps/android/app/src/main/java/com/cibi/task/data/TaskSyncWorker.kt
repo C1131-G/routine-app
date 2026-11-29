@@ -5,7 +5,10 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.cibi.task.RoutineApplication
 import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.status.SessionStatus
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 class TaskSyncWorker(
     context: Context,
@@ -14,7 +17,17 @@ class TaskSyncWorker(
     override suspend fun doWork(): Result {
         val app = applicationContext as RoutineApplication
         val client = app.supabase ?: return Result.failure()
-        val ownerId = client.auth.currentUserOrNull()?.id ?: return Result.failure()
+        val status =
+            withTimeoutOrNull(20_000) {
+                client.auth.sessionStatus.first { it !is SessionStatus.Initializing }
+            } ?: return Result.retry()
+        val ownerId =
+            when (status) {
+                is SessionStatus.Authenticated -> status.session.user?.id ?: client.auth.currentUserOrNull()?.id
+                is SessionStatus.RefreshFailure -> return Result.retry()
+                is SessionStatus.NotAuthenticated -> return Result.failure()
+                SessionStatus.Initializing -> return Result.retry()
+            } ?: return Result.retry()
         return try {
             app.tasks.sync(ownerId)
             Result.success()
