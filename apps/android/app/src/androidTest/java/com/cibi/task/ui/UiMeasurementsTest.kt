@@ -159,15 +159,17 @@ class UiMeasurementsTest {
             composeRule.waitUntil(10_000) {
                 composeRule.onAllNodes(hasText("Morning walk")).fetchSemanticsNodes().isNotEmpty()
             }
-            capture(output, "today")
             composeRule.onAllNodes(hasText("Edit") and hasClickAction()).onFirst().performClick()
             capture(output, "task-edit")
             composeRule.onNodeWithText("weekly").performScrollTo()
             capture(output, "task-edit-options")
             composeRule.onNodeWithText("Close").performClick()
+            capture(output, "today")
             composeRule.onNodeWithText("Review this day").performScrollTo().performClick()
             composeRule.onNodeWithText("Why wasn't this done?").performScrollTo()
             capture(output, "daily-review")
+            composeRule.onNodeWithText("Finish review and plan tomorrow").performScrollTo()
+            capture(output, "daily-review-footer")
 
             composeRule.onAllNodes(hasText("Habits") and hasClickAction()).onFirst().performClick()
             capture(output, "habits-list")
@@ -187,6 +189,8 @@ class UiMeasurementsTest {
             capture(output, "progress")
             composeRule.onNodeWithText("What worked this week?").performScrollTo()
             capture(output, "progress-weekly")
+            composeRule.onNodeWithText("Update weekly review").performScrollTo()
+            capture(output, "progress-weekly-footer")
 
             composeRule.onAllNodes(hasText("Settings") and hasClickAction()).onFirst().performClick()
             capture(output, "settings")
