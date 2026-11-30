@@ -87,13 +87,13 @@ class TaskRepository(
         reason: String,
         note: String,
     ) {
-        val cleanReason = reason.trim().take(240)
-        if (cleanReason.isBlank()) return
+        // A blank reason clears the "not done" mark, so the same tap can undo it.
+        val cleanReason = reason.trim().take(240).ifBlank { null }
         dao.upsert(
             task.copy(
                 isDone = false,
                 incompleteReason = cleanReason,
-                reviewNote = note.trim().take(2000).ifBlank { null },
+                reviewNote = if (cleanReason == null) null else note.trim().take(2000).ifBlank { null },
                 updatedAt = now(),
                 pending = true,
                 conflict = false,
@@ -192,6 +192,23 @@ class TaskRepository(
                 conflict = false,
             ),
         )
+        scheduleSync()
+    }
+
+    /** Removes the task, and for a repeating task every later copy, so it stops coming back. */
+    suspend fun delete(task: TaskEntity) {
+        val stamp = now()
+        val series = task.seriesId
+        val day = task.plannedDate
+        dao
+            .all(task.ownerId)
+            .filter { other ->
+                other.deletedAt == null &&
+                    (
+                        other.id == task.id ||
+                            (series != null && other.seriesId == series && day != null && (other.plannedDate ?: "") >= day)
+                    )
+            }.forEach { dao.upsert(it.copy(deletedAt = stamp, updatedAt = stamp, pending = true, conflict = false)) }
         scheduleSync()
     }
 

@@ -35,6 +35,9 @@ interface HabitDao {
         updatedAt: String,
     )
 
+    @Query("DELETE FROM habits WHERE id = :id")
+    suspend fun delete(id: String)
+
     @Query("DELETE FROM habits")
     suspend fun clear()
 }
@@ -67,6 +70,9 @@ interface HabitCheckinDao {
         id: String,
         updatedAt: String,
     )
+
+    @Query("DELETE FROM habit_checkins WHERE habitId = :habitId")
+    suspend fun deleteForHabit(habitId: String)
 
     @Query("DELETE FROM habit_checkins")
     suspend fun clear()

@@ -2,7 +2,10 @@
 
 package com.cibi.task.ui
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -11,7 +14,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
@@ -30,7 +36,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.cibi.task.data.DailyReview
@@ -38,14 +51,16 @@ import com.cibi.task.data.HabitRepository
 import com.cibi.task.data.TaskEntity
 import com.cibi.task.data.WeeklyReviewRepository
 import com.cibi.task.data.dailyStreak
-import com.cibi.task.data.habitStreak
+import com.cibi.task.data.habitProgress
 import com.cibi.task.data.isHabitScheduled
 import com.cibi.task.data.weekStart
 import com.cibi.task.data.weeklySummary
+import com.cibi.task.data.writtenReason
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 
 @Composable
 fun ProgressScreen(
@@ -70,15 +85,9 @@ fun ProgressScreen(
     var selectedWeekText by rememberSaveable { mutableStateOf(currentWeek.toString()) }
     val selectedWeek = LocalDate.parse(selectedWeekText)
     val end = selectedWeek.plusDays(6)
-    val summary =
-        weeklySummary(
-            selectedWeek,
-            tasks,
-            habitList,
-            checkins,
-            dailyReviews,
-            through = minOf(end, today),
-        )
+    val through = minOf(end, today)
+    val summary = weeklySummary(selectedWeek, tasks, habitList, checkins, dailyReviews, through = through)
+    val daysSoFar = (ChronoUnit.DAYS.between(selectedWeek, through) + 1).toInt().coerceIn(1, 7)
     val review = savedWeeklyReviews.firstOrNull { it.weekStart == selectedWeek.toString() }
     var worked by rememberSaveable(selectedWeek, review?.id) { mutableStateOf(review?.worked.orEmpty()) }
     var adjust by rememberSaveable(selectedWeek, review?.id) { mutableStateOf(review?.adjust.orEmpty()) }
@@ -89,7 +98,6 @@ fun ProgressScreen(
     val selectedActivityDay = LocalDate.parse(selectedActivityDayText)
     val activeHabits = habitList.filter { it.archivedAt == null }
     val selectedHabit = activeHabits.firstOrNull { it.id == selectedHabitId }
-    val selectedStreak = selectedHabit?.let { habitStreak(it, checkins, today) } ?: reviewStreak
     val activityState: (LocalDate) -> ActivityState = { date ->
         if (selectedHabit == null) {
             if (dailyReviews.any { it.reviewDate == date.toString() }) ActivityState.Done else ActivityState.Empty
@@ -116,12 +124,105 @@ fun ProgressScreen(
             }
         }
     }
+    val weekLabel =
+        if (selectedWeek == currentWeek) {
+            "This week"
+        } else {
+            "${selectedWeek.format(DateTimeFormatter.ofPattern("d MMM"))} – ${end.format(DateTimeFormatter.ofPattern("d MMM"))}"
+        }
 
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Apple.gutter)) {
         Spacer(Modifier.height(28.dp))
-        LargeTitle("Progress", "A clear view of what you showed up for.")
+        LargeTitle("Progress", "What you showed up for, at a glance.")
 
-        SectionHeader("Streaks")
+        // Summary: Fitness-style rings for the selected week.
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 20.dp)) {
+            Text(weekLabel, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).padding(start = 4.dp))
+            IconButton(onClick = {
+                selectedWeekText = selectedWeek.minusWeeks(1).toString()
+                message = null
+            }) {
+                Icon(
+                    Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                    contentDescription = "Previous week",
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            }
+            IconButton(
+                onClick = {
+                    selectedWeekText = selectedWeek.plusWeeks(1).toString()
+                    message = null
+                },
+                enabled = selectedWeek < currentWeek,
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = "Next week",
+                    tint = if (selectedWeek < currentWeek) MaterialTheme.colorScheme.primary else Apple.colors.tertiaryLabel,
+                )
+            }
+        }
+        val rings =
+            listOf(
+                Ring("Tasks", summary.completedTasks, summary.plannedTasks, MaterialTheme.colorScheme.primary),
+                Ring("Habits", summary.successfulHabitCheckins, summary.scheduledHabitCheckins, Apple.colors.green),
+                Ring("Reviews", summary.dailyReviews, daysSoFar, Apple.colors.orange),
+            )
+        InsetGroup {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+            ) {
+                ActivityRings(rings)
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+                    rings.forEach { ring -> RingLegend(ring) }
+                }
+            }
+        }
+
+        if (activeHabits.isNotEmpty()) {
+            SectionHeader("Habit streaks")
+            InsetGroup {
+                activeHabits.forEachIndexed { index, habit ->
+                    if (index > 0) CellDivider()
+                    val progress = remember(habit, checkins, today) { habitProgress(habit, checkins, today) }
+                    CellRow(onClick = { onOpenHabit(habit.id) }) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(habit.title, style = MaterialTheme.typography.bodyLarge)
+                            MiniBar(progress.fraction)
+                            Text(
+                                "${stageLabel(progress.stage, habit.kind == "quit")} · next goal ${progress.next}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Apple.colors.secondaryLabel,
+                            )
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            AnimatedCount(
+                                value = progress.streak,
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = if (progress.streak > 0) Apple.colors.orange else Apple.colors.secondaryLabel,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                if (progress.streak == 1) "day" else "days",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Apple.colors.secondaryLabel,
+                            )
+                        }
+                        Icon(
+                            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = Apple.colors.tertiaryLabel,
+                            modifier = Modifier.padding(start = 8.dp).size(20.dp),
+                        )
+                    }
+                }
+            }
+            SectionFooter("Goals step up 1, 3, 5, 7, 14, 21, 30 and on. After a slip, the ladder starts small again.")
+        }
+
+        SectionHeader("Calendar")
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -131,11 +232,6 @@ fun ProgressScreen(
             activeHabits.forEach { habit ->
                 ChoicePill(habit.title, selected = selectedHabit?.id == habit.id, onClick = { selectedHabitId = habit.id })
             }
-        }
-        Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-            StatTile("Current", selectedStreak.current, Apple.colors.orange, Modifier.weight(1f))
-            StatTile("Best", selectedStreak.best, MaterialTheme.colorScheme.primary, Modifier.weight(1f))
         }
         Spacer(Modifier.height(12.dp))
         InsetGroup {
@@ -161,8 +257,17 @@ fun ProgressScreen(
                     color = Apple.colors.secondaryLabel,
                 )
             }
-            if (selectedHabit != null) {
-                CellDivider()
+            CellDivider()
+            if (selectedHabit == null) {
+                CellRow {
+                    Text("Review streak", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    Text(
+                        "${reviewStreak.current} · best ${reviewStreak.best}",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = Apple.colors.secondaryLabel,
+                    )
+                }
+            } else {
                 ActionCell("Open ${selectedHabit.title}", { onOpenHabit(selectedHabit.id) })
             }
         }
@@ -174,57 +279,7 @@ fun ProgressScreen(
             },
         )
 
-        SectionHeader("Weekly review")
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            IconButton(onClick = {
-                selectedWeekText = selectedWeek.minusWeeks(1).toString()
-                message = null
-            }) {
-                Icon(
-                    Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                    contentDescription = "Previous week",
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-            }
-            CalendarPickerButton(
-                date = selectedWeek,
-                onDateSelected = {
-                    selectedWeekText = weekStart(it).toString()
-                    message = null
-                },
-                label = "${selectedWeek.format(
-                    DateTimeFormatter.ofPattern("d MMM"),
-                )} – ${end.format(DateTimeFormatter.ofPattern("d MMM"))}",
-                maxDate = today,
-                modifier = Modifier.weight(1f),
-            )
-            IconButton(
-                onClick = {
-                    selectedWeekText = selectedWeek.plusWeeks(1).toString()
-                    message = null
-                },
-                enabled = selectedWeek < currentWeek,
-            ) {
-                Icon(
-                    Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                    contentDescription = "Next week",
-                    tint = if (selectedWeek < currentWeek) MaterialTheme.colorScheme.primary else Apple.colors.tertiaryLabel,
-                )
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        InsetGroup {
-            WeeklyMetric("Tasks", "${summary.completedTasks} of ${summary.plannedTasks} completed")
-            CellDivider()
-            WeeklyMetric("Habits", "${summary.successfulHabitCheckins} of ${summary.scheduledHabitCheckins} check-ins")
-            CellDivider()
-            WeeklyMetric("Daily reviews", "${summary.dailyReviews} saved")
-        }
-        Spacer(Modifier.height(16.dp))
+        SectionHeader("Weekly review", trailing = weekLabel)
         InsetGroup {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 AppleTextField(
@@ -263,13 +318,13 @@ fun ProgressScreen(
         }
         if (message != null) SectionFooter(requireNotNull(message), color = Apple.colors.green)
 
-        val unfinished = tasks.filter { it.plannedDate?.let(inWeek) == true && !it.isDone && !it.incompleteReason.isNullOrBlank() }
+        val unfinished = tasks.filter { it.plannedDate?.let(inWeek) == true && !it.isDone && it.writtenReason != null }
         if (unfinished.isNotEmpty()) {
             SectionHeader("What got in the way")
             InsetGroup {
                 unfinished.forEachIndexed { index, task ->
                     if (index > 0) CellDivider()
-                    NoteCell(task.title, task.incompleteReason.orEmpty())
+                    NoteCell(task.title, task.writtenReason.orEmpty())
                 }
             }
         }
@@ -290,6 +345,75 @@ fun ProgressScreen(
     }
 }
 
+private data class Ring(
+    val label: String,
+    val value: Int,
+    val total: Int,
+    val color: Color,
+) {
+    val fraction: Float get() = if (total <= 0) 0f else (value.toFloat() / total).coerceIn(0f, 1f)
+}
+
+/** Three concentric rings, outer to inner, like the Fitness app's activity rings. */
+@Composable
+private fun ActivityRings(rings: List<Ring>) {
+    // Rings fill outer to inner, a beat apart, the first time the page opens; later changes follow smoothly.
+    val fractions = rings.mapIndexed { index, ring -> rememberFill(ring.fraction, delayMillis = 120L + index * 90L) }
+    val description = rings.joinToString(", ") { "${it.label} ${it.value} of ${it.total}" }
+    Canvas(modifier = Modifier.size(112.dp).clearAndSetSemantics { contentDescription = description }) {
+        val stroke = 14.dp.toPx()
+        val gap = 3.dp.toPx()
+        rings.forEachIndexed { index, ring ->
+            val inset = stroke / 2 + index * (stroke + gap)
+            val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
+            val topLeft = Offset(inset, inset)
+            drawArc(ring.color.copy(alpha = 0.18f), -90f, 360f, false, topLeft, arcSize, style = Stroke(stroke))
+            if (fractions[index] > 0f) {
+                drawArc(
+                    ring.color,
+                    -90f,
+                    360f * fractions[index],
+                    false,
+                    topLeft,
+                    arcSize,
+                    style = Stroke(stroke, cap = StrokeCap.Round),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RingLegend(ring: Ring) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(10.dp).clip(CircleShape).background(ring.color))
+        Text(ring.label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 8.dp).weight(1f))
+        AnimatedCount(ring.value, MaterialTheme.typography.bodyLarge, ring.color, fontWeight = FontWeight.SemiBold)
+        Text("/${ring.total}", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = ring.color)
+    }
+}
+
+@Composable
+private fun MiniBar(fraction: Float) {
+    val animated = rememberFill(fraction, delayMillis = 200)
+    Box(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(Apple.colors.fill),
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth(animated)
+                .height(6.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(MaterialTheme.colorScheme.primary),
+        )
+    }
+}
+
 private fun activityLabel(
     state: ActivityState,
     habitSelected: Boolean,
@@ -301,42 +425,6 @@ private fun activityLabel(
         ActivityState.Unscheduled -> "Not scheduled"
         ActivityState.Future -> "Upcoming"
     }
-
-/** A Health-style stat: small label over a large rounded number with its unit. */
-@Composable
-private fun StatTile(
-    label: String,
-    days: Int,
-    tint: Color,
-    modifier: Modifier = Modifier,
-) {
-    InsetGroup(modifier) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(label, style = MaterialTheme.typography.titleSmall, color = tint)
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(days.toString(), style = MaterialTheme.typography.headlineLarge)
-                Text(
-                    if (days == 1) " day" else " days",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Apple.colors.secondaryLabel,
-                    modifier = Modifier.padding(bottom = 6.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun WeeklyMetric(
-    label: String,
-    value: String,
-) {
-    CellRow {
-        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).padding(end = 12.dp))
-        Text(value, style = MaterialTheme.typography.bodyLarge, color = Apple.colors.secondaryLabel)
-    }
-}
 
 @Composable
 private fun NoteCell(

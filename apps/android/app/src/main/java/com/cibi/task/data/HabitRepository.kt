@@ -85,6 +85,9 @@ class HabitRepository(
         scheduleSync()
     }
 
+    /** Needs a connection: the cloud copy is removed too, so it can't sync back. */
+    suspend fun delete(habit: HabitEntity) = syncEngine.deleteHabit(habit)
+
     suspend fun checkIn(
         habit: HabitEntity,
         day: String,

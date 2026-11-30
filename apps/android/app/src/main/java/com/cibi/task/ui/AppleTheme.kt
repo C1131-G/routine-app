@@ -61,6 +61,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -284,12 +287,26 @@ fun CellRow(
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 11.dp),
     content: @Composable RowScope.() -> Unit,
 ) {
-    val clickModifier = if (onClick != null) Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick) else Modifier
+    // iOS rows highlight gray the moment they are touched, instead of a ripple.
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val highlight by animateColorAsState(
+        if (pressed && onClick != null && enabled) Apple.colors.fill else Color.Transparent,
+        spring(stiffness = if (pressed) Spring.StiffnessHigh else Spring.StiffnessMediumLow),
+        label = "rowHighlight",
+    )
+    val clickModifier =
+        if (onClick != null) {
+            Modifier.clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+        } else {
+            Modifier
+        }
     Row(
         modifier =
             modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
+                .background(highlight)
                 .then(clickModifier)
                 .padding(contentPadding),
         verticalAlignment = Alignment.CenterVertically,
@@ -421,7 +438,10 @@ fun CompletionCircle(
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     tint: Color = MaterialTheme.colorScheme.primary,
+    mark: ImageVector = Icons.Filled.Check,
 ) {
+    val haptics = LocalHapticFeedback.current
+    val pop = rememberPop(checked)
     val fill by animateColorAsState(if (checked) tint else Color.Transparent, Apple.settle(), label = "fill")
     val ring by animateColorAsState(if (checked) tint else Apple.colors.tertiaryLabel, Apple.settle(), label = "ring")
     val markScale by animateFloatAsState(
@@ -433,13 +453,17 @@ fun CompletionCircle(
         modifier =
             modifier
                 .size(48.dp)
-                .toggleable(value = checked, role = Role.Checkbox, onValueChange = onCheckedChange),
+                .toggleable(value = checked, role = Role.Checkbox, onValueChange = {
+                    haptics.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+                    onCheckedChange(it)
+                }),
         contentAlignment = Alignment.Center,
     ) {
         Box(
             modifier =
                 Modifier
                     .size(24.dp)
+                    .scale(pop)
                     .clip(CircleShape)
                     .background(fill)
                     .border(1.5.dp, ring, CircleShape),
@@ -447,7 +471,7 @@ fun CompletionCircle(
         ) {
             if (checked) {
                 Icon(
-                    Icons.Filled.Check,
+                    mark,
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(16.dp).scale(markScale),
@@ -468,6 +492,7 @@ fun SegmentedControl(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val haptics = LocalHapticFeedback.current
     BoxWithConstraints(
         modifier =
             modifier
@@ -499,7 +524,10 @@ fun SegmentedControl(
                         Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(index) }),
+                            .selectable(selected = selected, role = Role.Tab, onClick = {
+                                if (!selected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                onSelect(index)
+                            }),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -530,9 +558,13 @@ fun ChoicePill(
         label = "pillText",
     )
     val interaction = remember { MutableInteractionSource() }
+    val haptics = LocalHapticFeedback.current
     Surface(
         selected = selected,
-        onClick = onClick,
+        onClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            onClick()
+        },
         modifier = modifier.heightIn(min = 48.dp).scale(pressScale(interaction)),
         shape = CircleShape,
         color = background,
