@@ -316,7 +316,11 @@ private fun HabitDetail(
         Column(modifier = Modifier.padding(horizontal = 12.dp)) {
             Spacer(Modifier.height(16.dp))
             Text("Daily check-in", style = MaterialTheme.typography.titleLarge)
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 IconButton(onClick = { dayText = day.minusDays(1).toString() }) {
                     Icon(Icons.Filled.KeyboardArrowLeft, contentDescription = "Previous day")
                 }
