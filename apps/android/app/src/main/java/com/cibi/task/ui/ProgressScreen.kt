@@ -112,6 +112,7 @@ fun ProgressScreen(
             Text("A clear view of what you showed up for.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(24.dp))
             Text("Streaks", style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.height(8.dp))
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -132,6 +133,7 @@ fun ProgressScreen(
                     )
                 }
             }
+            Spacer(Modifier.height(8.dp))
             Text(
                 "${selectedStreak.current} current · ${selectedStreak.best} best",
                 style = MaterialTheme.typography.titleMedium,
@@ -158,7 +160,11 @@ fun ProgressScreen(
                 TextButton(onClick = { onOpenHabit(selectedHabit.id) }) { Text("Open ${selectedHabit.title}") }
             }
             Text(
-                "Filled days are completed. Unrecorded days do not count toward a streak.",
+                if (selectedHabit == null) {
+                    "A day without a saved review breaks the streak. Today stays open until tomorrow."
+                } else {
+                    "A missed or unrecorded scheduled day breaks the streak. Unscheduled days are skipped."
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

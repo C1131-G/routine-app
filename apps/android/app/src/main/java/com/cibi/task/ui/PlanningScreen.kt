@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import com.cibi.task.R
 import com.cibi.task.data.DailyReview
 import com.cibi.task.data.TaskEntity
+import com.cibi.task.data.tasksReadyForReview
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 import java.time.LocalTime
@@ -86,6 +87,12 @@ fun PlanningScreen(
             .filter { it.plannedDate == selected.toString() }
             .sortedWith(compareBy<TaskEntity> { it.dueTime == null }.thenBy { it.dueTime }.thenBy { it.updatedAt })
     val reviewed = reviews.any { it.reviewDate == selected.toString() }
+    val reviewReady = tasksReadyForReview(tasks)
+    val markedCount = tasks.count { it.isDone || !it.incompleteReason.isNullOrBlank() }
+
+    LaunchedEffect(reviewReady) {
+        if (!reviewReady) reviewMode = false
+    }
 
     LaunchedEffect(selected, reviewed) {
         reviewNote = reviews.firstOrNull { it.reviewDate == selected.toString() }?.note.orEmpty()
@@ -99,7 +106,7 @@ fun PlanningScreen(
             reviews.none { it.reviewDate == yesterday.toString() }
         ) {
             selectedDateText = yesterday.toString()
-            reviewMode = true
+            reviewMode = false
             prompted = true
         }
     }
@@ -174,7 +181,7 @@ fun PlanningScreen(
             Text("Nothing planned yet. Add the first thing you want to do.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         tasks.forEach { task ->
-            TaskRow(task, onToggleTask, onResolveConflict, onEdit = { editing = task })
+            TaskRow(task, onToggleTask, onReviewDetail, onResolveConflict, onEdit = { editing = task })
             HorizontalDivider()
         }
         Spacer(Modifier.height(20.dp))
@@ -188,16 +195,19 @@ fun PlanningScreen(
             onSubmit = { title, day, time, frequency -> onAddTask(title, day, time, frequency) },
         )
         Spacer(Modifier.height(28.dp))
-        if (selected <= today) {
+        if (selected <= today && reviewReady) {
             OutlinedButton(onClick = { reviewMode = !reviewMode }, modifier = Modifier.fillMaxWidth()) {
                 Text(if (reviewed) "View daily review" else "Review this day")
             }
             if (reviewMode) {
                 Spacer(Modifier.height(12.dp))
                 Text("Evening review", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                Text("For anything unfinished, note why before closing the day.")
+                Text("${tasks.count { it.isDone }} done · ${tasks.count { !it.isDone }} not done")
                 tasks.filterNot { it.isDone }.forEach { task ->
-                    ReviewTask(task, onReviewDetail)
+                    Spacer(Modifier.height(8.dp))
+                    Text(task.title, fontWeight = FontWeight.Medium)
+                    Text("Why: ${task.incompleteReason}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (!task.reviewNote.isNullOrBlank()) Text(task.reviewNote, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
@@ -210,11 +220,19 @@ fun PlanningScreen(
                 Spacer(Modifier.height(8.dp))
                 Button(
                     onClick = { onCompleteReview(selected.toString(), reviewNote) },
-                    enabled = tasks.none { !it.isDone && it.incompleteReason.isNullOrBlank() },
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text(if (reviewed) "Update review and tomorrow's plan" else "Finish review and plan tomorrow") }
                 if (reviewed) Text("Review saved", color = MaterialTheme.colorScheme.primary)
             }
+        } else if (selected <= today) {
+            Text(
+                if (tasks.isEmpty()) {
+                    "Add a task to start this day's review."
+                } else {
+                    "Mark every task done or not done to unlock the review ($markedCount/${tasks.size})."
+                },
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         Spacer(Modifier.height(24.dp))
     }
@@ -247,9 +265,11 @@ fun PlanningScreen(
 private fun TaskRow(
     task: TaskEntity,
     onToggle: (TaskEntity) -> Unit,
+    onMarkNotDone: (TaskEntity, String, String) -> Unit,
     onResolveConflict: (TaskEntity, Boolean) -> Unit,
     onEdit: () -> Unit,
 ) {
+    var editingReason by remember(task.id) { mutableStateOf(false) }
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Checkbox(checked = task.isDone, onCheckedChange = { onToggle(task) })
@@ -276,29 +296,55 @@ private fun TaskRow(
             }
             TextButton(onClick = onEdit) { Text("Edit") }
         }
+        if (!task.isDone) {
+            if (!task.incompleteReason.isNullOrBlank()) {
+                Text("Not done: ${task.incompleteReason}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            TextButton(onClick = { editingReason = true }) {
+                Text(if (task.incompleteReason.isNullOrBlank()) "Mark not done" else "Edit reason")
+            }
+        }
         if (task.conflict) {
             TextButton(onClick = { onResolveConflict(task, true) }, modifier = Modifier.fillMaxWidth()) { Text("Keep mine") }
             Spacer(Modifier.height(8.dp))
             TextButton(onClick = { onResolveConflict(task, false) }, modifier = Modifier.fillMaxWidth()) { Text("Use cloud") }
         }
     }
-}
-
-@Composable
-private fun ReviewTask(
-    task: TaskEntity,
-    onSave: (TaskEntity, String, String) -> Unit,
-) {
-    var reason by remember(task.id, task.incompleteReason) { mutableStateOf(task.incompleteReason.orEmpty()) }
-    var note by remember(task.id, task.reviewNote) { mutableStateOf(task.reviewNote.orEmpty()) }
-    Spacer(Modifier.height(12.dp))
-    Text(task.title, fontWeight = FontWeight.Medium)
-    Spacer(Modifier.height(8.dp))
-    OutlinedTextField(reason, { reason = it.take(240) }, label = { Text("Why wasn't this done?") }, modifier = Modifier.fillMaxWidth())
-    Spacer(Modifier.height(8.dp))
-    OutlinedTextField(note, { note = it.take(2000) }, label = { Text("Note (optional)") }, modifier = Modifier.fillMaxWidth())
-    Spacer(Modifier.height(8.dp))
-    TextButton(onClick = { onSave(task, reason, note) }, enabled = reason.isNotBlank()) { Text("Save reason") }
+    if (editingReason) {
+        var reason by remember(task.id, task.incompleteReason) { mutableStateOf(task.incompleteReason.orEmpty()) }
+        var note by remember(task.id, task.reviewNote) { mutableStateOf(task.reviewNote.orEmpty()) }
+        AlertDialog(
+            onDismissRequest = { editingReason = false },
+            title = { Text("Mark not done") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(task.title)
+                    OutlinedTextField(
+                        reason,
+                        { reason = it.take(240) },
+                        label = { Text("Why wasn't this done?") },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        note,
+                        { note = it.take(2000) },
+                        label = { Text("Note (optional)") },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onMarkNotDone(task, reason, note)
+                        editingReason = false
+                    },
+                    enabled = reason.isNotBlank(),
+                ) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { editingReason = false }) { Text("Cancel") } },
+        )
+    }
 }
 
 @Composable
