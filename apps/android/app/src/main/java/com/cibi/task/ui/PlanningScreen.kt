@@ -316,6 +316,7 @@ private fun TaskEditor(
     var frequency by remember(key) { mutableStateOf(initialFrequency) }
     Column {
         OutlinedTextField(title, { title = it.take(240) }, label = { Text("Task") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+        Spacer(Modifier.height(8.dp))
         var optionsExpanded by remember(key) { mutableStateOf(initialTitle.isNotBlank()) }
         TextButton(onClick = { optionsExpanded = !optionsExpanded }) {
             Text(if (optionsExpanded) "Fewer options" else "Date, time and repeat")
@@ -337,7 +338,7 @@ private fun TaskEditor(
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 frequencies.forEach { choice ->
                     FilterChip(

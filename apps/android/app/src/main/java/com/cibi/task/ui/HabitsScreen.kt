@@ -334,6 +334,7 @@ private fun HabitDetail(
                     Icon(Icons.Filled.KeyboardArrowRight, contentDescription = "Next day")
                 }
             }
+            Spacer(Modifier.height(8.dp))
             if (!scheduled && entry == null) {
                 Text("Not scheduled on this day.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
@@ -351,6 +352,7 @@ private fun HabitDetail(
                         modifier = Modifier.heightIn(min = 48.dp),
                     )
                 }
+                Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     note,
                     { note = it.take(1000) },
