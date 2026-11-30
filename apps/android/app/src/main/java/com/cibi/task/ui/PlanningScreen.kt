@@ -199,6 +199,7 @@ fun PlanningScreen(
                 tasks.filterNot { it.isDone }.forEach { task ->
                     ReviewTask(task, onReviewDetail)
                 }
+                Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = reviewNote,
                     onValueChange = { reviewNote = it.take(2000) },
