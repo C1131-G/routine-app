@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -337,11 +338,13 @@ private fun HabitDetail(
                         selected = outcome == true,
                         onClick = { outcome = true },
                         label = { Text(if (habit.kind == "quit") "Stayed away" else "Done") },
+                        modifier = Modifier.heightIn(min = 48.dp),
                     )
                     FilterChip(
                         selected = outcome == false,
                         onClick = { outcome = false },
                         label = { Text(if (habit.kind == "quit") "Slipped" else "Missed") },
+                        modifier = Modifier.heightIn(min = 48.dp),
                     )
                 }
                 OutlinedTextField(

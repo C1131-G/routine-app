@@ -50,8 +50,18 @@ fun HabitEditorDialog(
                     singleLine = true,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = kind == "build", onClick = { kind = "build" }, label = { Text("Build") })
-                    FilterChip(selected = kind == "quit", onClick = { kind = "quit" }, label = { Text("Leave") })
+                    FilterChip(
+                        selected = kind == "build",
+                        onClick = { kind = "build" },
+                        label = { Text("Build") },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    )
+                    FilterChip(
+                        selected = kind == "quit",
+                        onClick = { kind = "quit" },
+                        label = { Text("Leave") },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    )
                 }
                 OutlinedTextField(
                     cue,
@@ -71,6 +81,7 @@ fun HabitEditorDialog(
                                 selected = mask and bit != 0,
                                 onClick = { mask = mask xor bit },
                                 label = { Text(day) },
+                                modifier = Modifier.heightIn(min = 48.dp),
                             )
                         }
                     }
