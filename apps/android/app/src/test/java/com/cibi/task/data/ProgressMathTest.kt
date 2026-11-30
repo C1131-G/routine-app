@@ -55,6 +55,30 @@ class ProgressMathTest {
     }
 
     @Test
+    fun missingScheduledDayBreaksStreakButUnscheduledDaysDoNot() {
+        val result =
+            habitStreak(
+                habit,
+                listOf(
+                    checkin("2026-11-23", true),
+                    checkin("2026-11-25", true),
+                    checkin("2026-11-27", true),
+                    checkin("2026-11-30", true),
+                ),
+                LocalDate.parse("2026-11-30"),
+            )
+        assertEquals(Streak(2, 2), result)
+    }
+
+    @Test
+    fun missingReviewDayBreaksReviewStreak() {
+        assertEquals(
+            Streak(0, 1),
+            dailyStreak(setOf(LocalDate.parse("2026-11-27"), LocalDate.parse("2026-11-29")), LocalDate.parse("2026-12-01")),
+        )
+    }
+
+    @Test
     fun dailyReviewStreakUsesDistinctDaysWithTodayGrace() {
         assertEquals(
             Streak(2, 2),

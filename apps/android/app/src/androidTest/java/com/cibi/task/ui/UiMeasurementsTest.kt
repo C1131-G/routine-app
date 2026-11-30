@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -145,7 +147,11 @@ class UiMeasurementsTest {
                     onUnlock = {},
                     onAddTask = { _, _, _, _ -> },
                     onEditTask = { _, _, _, _, _ -> },
-                    onReviewDetail = { _, _, _ -> },
+                    onReviewDetail = { task, reason, note ->
+                        runBlocking {
+                            database.tasks().upsert(task.copy(incompleteReason = reason, reviewNote = note))
+                        }
+                    },
                     onCompleteReview = { _, _ -> },
                     onToggleTask = {},
                     onResolveConflict = { _, _ -> },
@@ -165,8 +171,17 @@ class UiMeasurementsTest {
             capture(output, "task-edit-options")
             composeRule.onNodeWithText("Close").performClick()
             capture(output, "today")
+            composeRule.onNodeWithText("Review this day").assertDoesNotExist()
+            composeRule.onNodeWithText("Mark not done").performScrollTo().performClick()
+            capture(output, "mark-not-done")
+            composeRule.onNodeWithText("Why wasn't this done?").performTextInput("Ran out of time")
+            composeRule.onNodeWithText("Save").performClick()
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodes(hasText("Review this day")).fetchSemanticsNodes().isNotEmpty()
+            }
+            capture(output, "today-ready")
             composeRule.onNodeWithText("Review this day").performScrollTo().performClick()
-            composeRule.onNodeWithText("Why wasn't this done?").performScrollTo()
+            composeRule.onNodeWithText("Evening review").performScrollTo()
             capture(output, "daily-review")
             composeRule.onNodeWithText("Finish review and plan tomorrow").performScrollTo()
             capture(output, "daily-review-footer")

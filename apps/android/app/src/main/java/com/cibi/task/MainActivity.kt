@@ -238,7 +238,7 @@ class MainActivity : FragmentActivity() {
             if (app.tasks.completeReview(user, day, note)) {
                 message = "Review saved. Tomorrow's plan is ready."
             } else {
-                message = "Add a reason for every unfinished task."
+                message = "Mark every task done or not done before reviewing."
             }
         }
     }

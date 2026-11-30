@@ -87,9 +87,12 @@ class TaskRepository(
         reason: String,
         note: String,
     ) {
+        val cleanReason = reason.trim().take(240)
+        if (cleanReason.isBlank()) return
         dao.upsert(
             task.copy(
-                incompleteReason = reason.trim().take(240).ifBlank { null },
+                isDone = false,
+                incompleteReason = cleanReason,
                 reviewNote = note.trim().take(2000).ifBlank { null },
                 updatedAt = now(),
                 pending = true,
@@ -105,7 +108,7 @@ class TaskRepository(
         note: String,
     ): Boolean {
         val dayTasks = dao.all(ownerId).filter { it.deletedAt == null && it.plannedDate == day }
-        if (dayTasks.any { !it.isDone && it.incompleteReason.isNullOrBlank() }) return false
+        if (!tasksReadyForReview(dayTasks)) return false
         val current = reviews.byDay(ownerId, day)
         reviews.upsert(
             DailyReview(
@@ -179,7 +182,16 @@ class TaskRepository(
         task: TaskEntity,
         done: Boolean,
     ) {
-        dao.upsert(task.copy(isDone = done, updatedAt = now(), pending = true, conflict = false))
+        dao.upsert(
+            task.copy(
+                isDone = done,
+                incompleteReason = null,
+                reviewNote = null,
+                updatedAt = now(),
+                pending = true,
+                conflict = false,
+            ),
+        )
         scheduleSync()
     }
 
