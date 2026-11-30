@@ -162,8 +162,11 @@ class UiMeasurementsTest {
             capture(output, "today")
             composeRule.onAllNodes(hasText("Edit") and hasClickAction()).onFirst().performClick()
             capture(output, "task-edit")
+            composeRule.onNodeWithText("weekly").performScrollTo()
+            capture(output, "task-edit-options")
             composeRule.onNodeWithText("Close").performClick()
             composeRule.onNodeWithText("Review this day").performScrollTo().performClick()
+            composeRule.onNodeWithText("Why wasn't this done?").performScrollTo()
             capture(output, "daily-review")
 
             composeRule.onAllNodes(hasText("Habits") and hasClickAction()).onFirst().performClick()
@@ -173,6 +176,8 @@ class UiMeasurementsTest {
             composeRule.onNodeWithText("Cancel").performClick()
             composeRule.onAllNodes(hasText("Details") and hasClickAction()).onFirst().performClick()
             capture(output, "habits-detail")
+            composeRule.onNodeWithText("Update check-in").performScrollTo()
+            capture(output, "habits-checkin")
             composeRule.onNodeWithText("Edit habit").performClick()
             capture(output, "habits-edit")
             composeRule.onNodeWithText("Cancel").performClick()
@@ -180,7 +185,7 @@ class UiMeasurementsTest {
 
             composeRule.onAllNodes(hasText("Progress") and hasClickAction()).onFirst().performClick()
             capture(output, "progress")
-            composeRule.onNodeWithText("Weekly review").performScrollTo()
+            composeRule.onNodeWithText("What worked this week?").performScrollTo()
             capture(output, "progress-weekly")
 
             composeRule.onAllNodes(hasText("Settings") and hasClickAction()).onFirst().performClick()
@@ -211,6 +216,8 @@ class UiMeasurementsTest {
     ) {
         composeRule.waitForIdle()
         val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.waitForIdleSync()
+        android.os.SystemClock.sleep(150)
         val bitmap = instrumentation.uiAutomation.takeScreenshot()
         assertNotNull("Could not capture $name", bitmap)
         FileOutputStream(File(output, "$name.png")).use { stream ->
