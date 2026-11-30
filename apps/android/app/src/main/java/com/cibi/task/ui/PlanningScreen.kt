@@ -19,9 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -92,6 +91,8 @@ fun PlanningScreen(
     var reviewNote by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf<TaskEntity?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
+    // Sync runs on its own; it only needs a person for a real conflict, shown as a popup.
+    var snoozedConflicts by remember { mutableStateOf(setOf<String>()) }
     val tasksFor: (LocalDate) -> List<TaskEntity> = { day ->
         allTasks
             .filter { it.plannedDate == day.toString() }
@@ -136,7 +137,6 @@ fun PlanningScreen(
                     reviewMode = false
                 }) { Text("Today", fontWeight = FontWeight.Normal) }
             }
-            TextButton(onClick = onSync) { Text("Sync", fontWeight = FontWeight.Normal) }
             IconButton(onClick = { adding = true }) {
                 Icon(Icons.Rounded.Add, contentDescription = "New task", tint = MaterialTheme.colorScheme.primary)
             }
@@ -149,49 +149,38 @@ fun PlanningScreen(
             } else {
                 selected.format(DateTimeFormatter.ofPattern("d MMMM"))
             },
-            selected.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")),
+            if (selected == today) {
+                "${greeting(LocalTime.now())} · ${selected.format(DateTimeFormatter.ofPattern("EEEE, d MMMM"))}"
+            } else {
+                selected.format(DateTimeFormatter.ofPattern("EEEE, d MMMM"))
+            },
         )
-        Spacer(Modifier.height(12.dp))
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            IconButton(onClick = {
-                selectedDateText = selected.minusDays(1).toString()
+        Spacer(Modifier.height(16.dp))
+        WeekStrip(
+            selected = selected,
+            today = today,
+            progressFor = { day ->
+                tasksFor(day).takeIf { it.isNotEmpty() }?.let { dayTasks ->
+                    DayProgress(dayTasks.count { it.isDone }, dayTasks.count { it.isMarkedNotDone }, dayTasks.size)
+                }
+            },
+            onSelect = {
+                selectedDateText = it.toString()
                 reviewMode = false
-            }) {
-                Icon(
-                    Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                    contentDescription = "Previous day",
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-            }
-            CalendarPickerButton(
-                date = selected,
-                onDateSelected = {
-                    selectedDateText = it.toString()
-                    reviewMode = false
-                },
-                label = selected.format(DateTimeFormatter.ofPattern("d MMM yyyy")),
-                modifier = Modifier.weight(1f),
+            },
+        )
+        if (tasks.isNotEmpty()) {
+            Spacer(Modifier.height(16.dp))
+            DayProgressCard(
+                DayProgress(tasks.count { it.isDone }, tasks.count { it.isMarkedNotDone }, tasks.size),
+                isToday = selected == today,
             )
-            IconButton(onClick = {
-                selectedDateText = selected.plusDays(1).toString()
-                reviewMode = false
-            }) {
-                Icon(
-                    Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                    contentDescription = "Next day",
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-            }
         }
         if (message != null) {
             Text(message, style = MaterialTheme.typography.bodyMedium, color = Apple.colors.red, modifier = Modifier.padding(top = 8.dp))
         }
 
-        SectionHeader("Your plan", trailing = "${tasks.count { it.isDone }} of ${tasks.size} completed")
+        SectionHeader("Your plan")
         // Moving to another day slides the list the way the date moved.
         AnimatedContent(
             targetState = selected,
@@ -212,7 +201,7 @@ fun PlanningScreen(
                 dayTasks.forEachIndexed { index, task ->
                     key(task.id) {
                         if (index > 0) CellDivider(start = 60.dp)
-                        TaskRow(task, onToggleTask, onReviewDetail, onResolveConflict, onEdit = { editing = task })
+                        TaskRow(task, onToggleTask, onReviewDetail, onEdit = { editing = task })
                     }
                 }
             }
@@ -275,7 +264,7 @@ fun PlanningScreen(
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
-        Spacer(Modifier.height(32.dp))
+        BottomBarSpacer()
     }
     editing?.let { task ->
         AlertDialog(
@@ -312,6 +301,20 @@ fun PlanningScreen(
             },
         )
     }
+    tasks.firstOrNull { it.conflict && it.id !in snoozedConflicts }?.let { task ->
+        ConflictDialog(
+            itemName = task.title,
+            onKeepLocal = {
+                snoozedConflicts = snoozedConflicts + task.id
+                onResolveConflict(task, true)
+            },
+            onUseCloud = {
+                snoozedConflicts = snoozedConflicts + task.id
+                onResolveConflict(task, false)
+            },
+            onLater = { snoozedConflicts = snoozedConflicts + task.id },
+        )
+    }
     if (adding) {
         AlertDialog(
             onDismissRequest = { adding = false },
@@ -342,10 +345,9 @@ private fun TaskRow(
     task: TaskEntity,
     onToggle: (TaskEntity) -> Unit,
     onMarkNotDone: (TaskEntity, String, String) -> Unit,
-    onResolveConflict: (TaskEntity, Boolean) -> Unit,
     onEdit: () -> Unit,
 ) {
-    var editingReason by remember(task.id) { mutableStateOf(false) }
+    var noting by remember(task.id) { mutableStateOf(false) }
     val notDone = task.isMarkedNotDone
     val titleColor by animateColorAsState(
         if (task.isDone || notDone) Apple.colors.secondaryLabel else MaterialTheme.colorScheme.onSurface,
@@ -353,12 +355,13 @@ private fun TaskRow(
         label = "taskTitle",
     )
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-            // One tap each: the leading circle marks done, the trailing cross marks not done.
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp)) {
+            // The circle shows the outcome (empty, green check, orange cross); tapping it marks done.
             CompletionCircle(
-                checked = task.isDone,
+                checked = task.isDone || notDone,
                 onCheckedChange = { onToggle(task) },
-                tint = Apple.colors.green,
+                tint = if (notDone) Apple.colors.orange else Apple.colors.green,
+                mark = if (notDone) Icons.Rounded.Close else Icons.Rounded.Check,
                 modifier = Modifier.semantics { contentDescription = "Mark done" },
             )
             Column(
@@ -384,23 +387,24 @@ private fun TaskRow(
                 if (detail.isNotEmpty()) {
                     Text(detail, style = MaterialTheme.typography.bodySmall, color = Apple.colors.secondaryLabel)
                 }
-                if (task.pending) StatusText("Saved on phone")
-                if (task.conflict) StatusText("Needs sync review", color = Apple.colors.red)
             }
-            CompletionCircle(
-                checked = notDone,
-                onCheckedChange = { mark ->
-                    if (mark) {
-                        onMarkNotDone(task, task.writtenReason ?: NOT_DONE_WITHOUT_REASON, task.reviewNote.orEmpty())
-                    } else {
-                        // A blank reason clears the mark.
-                        onMarkNotDone(task, "", "")
-                    }
-                },
-                tint = Apple.colors.red,
-                mark = Icons.Rounded.Close,
-                modifier = Modifier.semantics { contentDescription = "Mark not done" },
-            )
+            // A labelled pill says exactly what it does; it goes away once the task is done.
+            if (!task.isDone) {
+                OutcomePill(
+                    text = "Not done",
+                    selected = notDone,
+                    tint = Apple.colors.orange,
+                    onClick = {
+                        if (notDone) {
+                            onMarkNotDone(task, "", "")
+                        } else {
+                            onMarkNotDone(task, task.writtenReason ?: NOT_DONE_WITHOUT_REASON, task.reviewNote.orEmpty())
+                            noting = true
+                        }
+                    },
+                    modifier = Modifier.semantics { contentDescription = "Mark not done" },
+                )
+            }
         }
         Reveal(notDone) {
             Row(
@@ -408,64 +412,61 @@ private fun TaskRow(
                 modifier = Modifier.fillMaxWidth().padding(start = 56.dp, end = 8.dp),
             ) {
                 Text(
-                    task.writtenReason?.let { "Not done: $it" } ?: "Not done",
+                    task.writtenReason?.let { "Why: $it" } ?: "No note yet",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Apple.colors.orange,
+                    color = if (task.writtenReason != null) Apple.colors.orange else Apple.colors.secondaryLabel,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = { editingReason = true }) {
+                TextButton(onClick = { noting = true }) {
                     Text(
-                        if (task.writtenReason == null) "Add reason" else "Edit reason",
+                        if (task.writtenReason == null) "Add note" else "Edit note",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Normal,
                     )
                 }
             }
         }
-        Reveal(task.conflict) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(start = 52.dp, end = 12.dp, bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                TintedButton(onClick = { onResolveConflict(task, true) }, modifier = Modifier.weight(1f)) { Text("Keep mine") }
-                TintedButton(onClick = { onResolveConflict(task, false) }, modifier = Modifier.weight(1f)) { Text("Use cloud") }
-            }
-        }
     }
-    if (editingReason) {
-        var reason by remember(task.id, task.incompleteReason) { mutableStateOf(task.writtenReason.orEmpty()) }
-        var note by remember(task.id, task.reviewNote) { mutableStateOf(task.reviewNote.orEmpty()) }
-        AlertDialog(
-            onDismissRequest = { editingReason = false },
-            title = { Text("Add a reason", style = MaterialTheme.typography.titleMedium) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(task.title, style = MaterialTheme.typography.bodyMedium, color = Apple.colors.secondaryLabel)
-                    AppleTextField(
-                        reason,
-                        { reason = it.take(240) },
-                        label = { Text("Why wasn't this done?") },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    AppleTextField(
-                        note,
-                        { note = it.take(2000) },
-                        label = { Text("Note (optional)") },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
+    if (noting) {
+        NotDoneNoteDialog(
+            title = task.title,
+            initialReason = task.writtenReason.orEmpty(),
+            initialNote = task.reviewNote.orEmpty(),
+            onSave = { reason, note ->
+                onMarkNotDone(task, reason.ifBlank { NOT_DONE_WITHOUT_REASON }, note)
+                noting = false
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onMarkNotDone(task, reason.ifBlank { NOT_DONE_WITHOUT_REASON }, note)
-                        editingReason = false
-                    },
-                ) { Text("Save") }
-            },
-            dismissButton = { TextButton(onClick = { editingReason = false }) { Text("Cancel", fontWeight = FontWeight.Normal) } },
+            onSkip = { noting = false },
         )
     }
+}
+
+/** Asked right after "Not done": both fields are optional, and Skip keeps the mark. */
+@Composable
+fun NotDoneNoteDialog(
+    title: String,
+    initialReason: String,
+    initialNote: String,
+    onSave: (String, String) -> Unit,
+    onSkip: () -> Unit,
+    reasonLabel: String = "What got in the way? (optional)",
+    noteLabel: String = "Note for next time (optional)",
+) {
+    var reason by remember { mutableStateOf(initialReason) }
+    var note by remember { mutableStateOf(initialNote) }
+    AlertDialog(
+        onDismissRequest = onSkip,
+        title = { Text("Not done", style = MaterialTheme.typography.titleMedium) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(title, style = MaterialTheme.typography.bodyMedium, color = Apple.colors.secondaryLabel)
+                AppleTextField(reason, { reason = it.take(240) }, label = { Text(reasonLabel) }, modifier = Modifier.fillMaxWidth())
+                AppleTextField(note, { note = it.take(400) }, label = { Text(noteLabel) }, modifier = Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(reason, note) }) { Text("Save") } },
+        dismissButton = { TextButton(onClick = onSkip) { Text("Skip", fontWeight = FontWeight.Normal) } },
+    )
 }
 
 @Composable
@@ -577,3 +578,11 @@ fun FieldLabel(text: String) {
         modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
     )
 }
+
+private fun greeting(now: LocalTime): String =
+    when (now.hour) {
+        in 5..11 -> "Good morning"
+        in 12..16 -> "Good afternoon"
+        in 17..21 -> "Good evening"
+        else -> "Good night"
+    }

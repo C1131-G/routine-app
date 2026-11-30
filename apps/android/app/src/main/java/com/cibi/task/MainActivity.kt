@@ -107,7 +107,7 @@ class MainActivity : FragmentActivity() {
                         SessionStatus.Initializing -> loading = true
                         is SessionStatus.RefreshFailure -> {
                             loading = false
-                            message = "Connection unavailable. Saved plans and habits remain on this phone."
+                            message = "You're offline. Changes sync automatically when you're back online."
                         }
                     }
                 }

@@ -3,6 +3,7 @@
 package com.cibi.task.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,12 +20,8 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
@@ -33,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -78,33 +77,7 @@ fun AppHome(
     val icons = listOf(Icons.Rounded.CheckCircle, Icons.Rounded.Repeat, Icons.Rounded.BarChart, Icons.Rounded.Settings)
     BoxWithConstraints {
         val wide = maxWidth >= 600.dp
-        Scaffold(
-            bottomBar = {
-                if (!wide) {
-                    Column {
-                        HorizontalDivider(thickness = 0.5.dp, color = Apple.colors.separator)
-                        NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 0.dp) {
-                            tabs.forEachIndexed { index, title ->
-                                NavigationBarItem(
-                                    selected = tab == index,
-                                    onClick = { tab = index },
-                                    icon = { Icon(icons[index], contentDescription = null) },
-                                    label = { Text(title, style = MaterialTheme.typography.labelSmall) },
-                                    colors =
-                                        NavigationBarItemDefaults.colors(
-                                            selectedIconColor = MaterialTheme.colorScheme.primary,
-                                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                                            indicatorColor = Color.Transparent,
-                                            unselectedIconColor = Apple.colors.secondaryLabel,
-                                            unselectedTextColor = Apple.colors.secondaryLabel,
-                                        ),
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-        ) { padding ->
+        Scaffold { padding ->
             Row(modifier = Modifier.fillMaxSize().padding(padding)) {
                 if (wide) {
                     NavigationRail(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
@@ -127,38 +100,50 @@ fun AppHome(
                     }
                     VerticalDivider(thickness = 0.5.dp, color = Apple.colors.separator)
                 }
-                Column(modifier = Modifier.fillMaxSize()) {
-                    stateHolder.SaveableStateProvider(tab) {
-                        when (tab) {
-                            0 ->
-                                PlanningScreen(
-                                    taskFlow,
-                                    reviewFlow,
-                                    message,
-                                    onAddTask,
-                                    onEditTask,
-                                    onReviewDetail,
-                                    onCompleteReview,
-                                    onToggleTask,
-                                    onResolveConflict,
-                                    onDeleteTask,
-                                    onSync,
-                                )
-                            1 ->
-                                HabitsScreen(
-                                    ownerId,
-                                    habits,
-                                    focusHabitId,
-                                    onFocusConsumed = { focusHabitId = null },
-                                    onReturnToProgress = { tab = 2 },
-                                )
-                            2 ->
-                                ProgressScreen(ownerId, taskFlow, reviewFlow, habits, weeklyReviews) { habitId ->
-                                    focusHabitId = habitId
-                                    tab = 1
-                                }
-                            else -> SettingsScreen(message, onSync, onSignOut, onExport, onDeleteData, busy)
+                // Content scrolls beneath a floating glass tab bar on phones.
+                Box(modifier = Modifier.fillMaxSize()) {
+                    CompositionLocalProvider(LocalBottomBarInset provides if (wide) 0.dp else 84.dp) {
+                        stateHolder.SaveableStateProvider(tab) {
+                            when (tab) {
+                                0 ->
+                                    PlanningScreen(
+                                        taskFlow,
+                                        reviewFlow,
+                                        message,
+                                        onAddTask,
+                                        onEditTask,
+                                        onReviewDetail,
+                                        onCompleteReview,
+                                        onToggleTask,
+                                        onResolveConflict,
+                                        onDeleteTask,
+                                        onSync,
+                                    )
+                                1 ->
+                                    HabitsScreen(
+                                        ownerId,
+                                        habits,
+                                        focusHabitId,
+                                        onFocusConsumed = { focusHabitId = null },
+                                        onReturnToProgress = { tab = 2 },
+                                    )
+                                2 ->
+                                    ProgressScreen(ownerId, taskFlow, reviewFlow, habits, weeklyReviews) { habitId ->
+                                        focusHabitId = habitId
+                                        tab = 1
+                                    }
+                                else -> SettingsScreen(message, onSync, onSignOut, onExport, onDeleteData, busy)
+                            }
                         }
+                    }
+                    if (!wide) {
+                        GlassTabBar(
+                            titles = tabs,
+                            icons = icons,
+                            selected = tab,
+                            onSelect = { tab = it },
+                            modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 20.dp, vertical = 10.dp).fillMaxWidth(),
+                        )
                     }
                 }
             }
@@ -192,7 +177,7 @@ private fun SettingsScreen(
         InsetGroup {
             CellRow {
                 Text(
-                    "Plans, habits, and reviews are saved on this phone and synced when connected.",
+                    "Your plans, habits, and reviews sync to your account automatically.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
@@ -209,7 +194,7 @@ private fun SettingsScreen(
             ActionCell("Delete all Routine data", { confirmDelete = true }, enabled = !busy, destructive = true)
         }
         SectionFooter("Deletes your records from this phone and Supabase. Your sign-in account stays available.")
-        Spacer(Modifier.height(32.dp))
+        BottomBarSpacer()
     }
     if (confirmDelete) {
         val canDelete = !busy && confirmation == "DELETE"

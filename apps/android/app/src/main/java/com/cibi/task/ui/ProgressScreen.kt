@@ -2,19 +2,22 @@
 
 package com.cibi.task.ui
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,9 +25,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -42,9 +47,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.cibi.task.data.DailyReview
 import com.cibi.task.data.HabitRepository
@@ -197,19 +205,7 @@ fun ProgressScreen(
                                 color = Apple.colors.secondaryLabel,
                             )
                         }
-                        Column(horizontalAlignment = Alignment.End) {
-                            AnimatedCount(
-                                value = progress.streak,
-                                style = MaterialTheme.typography.headlineSmall,
-                                color = if (progress.streak > 0) Apple.colors.orange else Apple.colors.secondaryLabel,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Text(
-                                if (progress.streak == 1) "day" else "days",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Apple.colors.secondaryLabel,
-                            )
-                        }
+                        StreakFlame(progress.streak, size = 26.dp, style = MaterialTheme.typography.headlineSmall)
                         Icon(
                             Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                             contentDescription = null,
@@ -223,14 +219,23 @@ fun ProgressScreen(
         }
 
         SectionHeader("Calendar")
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         ) {
-            ChoicePill("Daily reviews", selected = selectedHabit == null, onClick = { selectedHabitId = null })
+            CalendarFilter(
+                title = "Daily reviews",
+                streak = reviewStreak.current,
+                selected = selectedHabit == null,
+                onClick = { selectedHabitId = null },
+            )
             activeHabits.forEach { habit ->
-                ChoicePill(habit.title, selected = selectedHabit?.id == habit.id, onClick = { selectedHabitId = habit.id })
+                CalendarFilter(
+                    title = habit.title,
+                    streak = habitProgress(habit, checkins, today).streak,
+                    selected = selectedHabit?.id == habit.id,
+                    onClick = { selectedHabitId = habit.id },
+                )
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -300,23 +305,14 @@ fun ProgressScreen(
                     onClick = {
                         scope.launch {
                             weeklyReviews.saveWeeklyReview(ownerId, selectedWeek.toString(), worked, adjust)
-                            message = "Weekly review saved on phone"
                         }
                     },
                     enabled = worked.isNotBlank() || adjust.isNotBlank(),
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text(if (review == null) "Save weekly review" else "Update weekly review") }
-                if (review?.pending == true) StatusText("Saved on phone")
-                if (review?.conflict == true) {
-                    StatusText("Weekly review needs sync review", color = Apple.colors.red)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        TintedButton(onClick = { resolve(true) }, modifier = Modifier.weight(1f)) { Text("Keep mine") }
-                        TintedButton(onClick = { resolve(false) }, modifier = Modifier.weight(1f)) { Text("Use cloud") }
-                    }
-                }
             }
         }
-        if (message != null) SectionFooter(requireNotNull(message), color = Apple.colors.green)
+        if (message != null) SectionFooter(requireNotNull(message), color = Apple.colors.red)
 
         val unfinished = tasks.filter { it.plannedDate?.let(inWeek) == true && !it.isDone && it.writtenReason != null }
         if (unfinished.isNotEmpty()) {
@@ -341,7 +337,78 @@ fun ProgressScreen(
                 }
             }
         }
-        Spacer(Modifier.height(32.dp))
+        BottomBarSpacer()
+    }
+    var conflictSnoozed by remember(review?.id) { mutableStateOf(false) }
+    if (review?.conflict == true && !conflictSnoozed) {
+        ConflictDialog(
+            itemName = "Weekly review, $weekLabel",
+            onKeepLocal = {
+                conflictSnoozed = true
+                resolve(true)
+            },
+            onUseCloud = {
+                conflictSnoozed = true
+                resolve(false)
+            },
+            onLater = { conflictSnoozed = true },
+        )
+    }
+}
+
+/** A filter card for the calendar: what it shows, with that streak's flame. */
+@Composable
+private fun CalendarFilter(
+    title: String,
+    streak: Int,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val haptics = LocalHapticFeedback.current
+    val background by animateColorAsState(
+        if (selected) MaterialTheme.colorScheme.primary else Apple.colors.cell,
+        Apple.settle(),
+        label = "filterFill",
+    )
+    val content by animateColorAsState(
+        if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+        Apple.settle(),
+        label = "filterText",
+    )
+    Surface(
+        selected = selected,
+        onClick = {
+            if (!selected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            onClick()
+        },
+        shape = RoundedCornerShape(18.dp),
+        color = background,
+        contentColor = content,
+        modifier = Modifier.heightIn(min = 56.dp).widthIn(min = 112.dp, max = 200.dp),
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Rounded.LocalFireDepartment,
+                    contentDescription = null,
+                    tint =
+                        if (selected) {
+                            Color.White
+                        } else if (streak > 0) {
+                            Apple.colors.orange
+                        } else {
+                            Apple.colors.tertiaryLabel
+                        },
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    " $streak",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            Text(title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 
