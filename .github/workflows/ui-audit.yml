@@ -2,6 +2,18 @@ name: Android UI measurements
 
 on:
   workflow_dispatch:
+    inputs:
+      profile:
+        description: Viewport to capture
+        type: choice
+        required: true
+        default: all
+        options:
+          - all
+          - phone
+          - tablet
+          - compact
+          - large-text
 
 jobs:
   capture:
@@ -27,20 +39,27 @@ jobs:
             font-scale: '1.3'
     steps:
       - uses: actions/checkout@v4
+        if: ${{ inputs.profile == 'all' || inputs.profile == matrix.profile }}
       - uses: actions/setup-java@v4
+        if: ${{ inputs.profile == 'all' || inputs.profile == matrix.profile }}
         with:
           distribution: temurin
           java-version: '17'
       - uses: android-actions/setup-android@v4
+        if: ${{ inputs.profile == 'all' || inputs.profile == matrix.profile }}
       - name: Install Android SDK
+        if: ${{ inputs.profile == 'all' || inputs.profile == matrix.profile }}
         run: sdkmanager "platforms;android-36" "build-tools;35.0.0"
       - uses: gradle/actions/setup-gradle@v4
+        if: ${{ inputs.profile == 'all' || inputs.profile == matrix.profile }}
       - name: Enable KVM
+        if: ${{ inputs.profile == 'all' || inputs.profile == matrix.profile }}
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Capture Compose screens
+        if: ${{ inputs.profile == 'all' || inputs.profile == matrix.profile }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -48,14 +67,14 @@ jobs:
           target: google_apis
           script: bash .github/scripts/ui-audit.sh ${{ matrix.profile }} ${{ matrix.size }} ${{ matrix.font-scale }}
       - name: Upload screenshots and bounds
-        if: always()
+        if: ${{ always() && (inputs.profile == 'all' || inputs.profile == matrix.profile) }}
         uses: actions/upload-artifact@v4
         with:
           name: ui-audit-${{ matrix.profile }}
           path: apps/android/app/build/outputs/connected_android_test_additional_output/
           if-no-files-found: warn
       - name: Upload instrumentation report
-        if: always()
+        if: ${{ always() && (inputs.profile == 'all' || inputs.profile == matrix.profile) }}
         uses: actions/upload-artifact@v4
         with:
           name: ui-audit-test-report-${{ matrix.profile }}
