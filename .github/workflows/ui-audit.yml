@@ -38,18 +38,7 @@ jobs:
           api-level: 35
           arch: x86_64
           target: google_apis
-          script: |
-            adb shell wm size ${{ matrix.size }}
-            adb shell wm density 160
-            cd apps/android
-            status=0
-            ./gradlew :app:connectedDebugAndroidTest --no-daemon \
-              -Pandroid.testInstrumentationRunnerArguments.class=com.cibi.task.ui.UiMeasurementsTest \
-              -Pandroid.testInstrumentationRunnerArguments.uiAudit=true \
-              -Pandroid.testInstrumentationRunnerArguments.uiAuditDevice=${{ matrix.profile }} || status=$?
-            mkdir -p "$RUNNER_TEMP/ui-audit"
-            adb pull "/sdcard/Android/data/com.cibi.task/files/ui-audit/${{ matrix.profile }}" "$RUNNER_TEMP/ui-audit/" || true
-            exit "$status"
+          script: bash .github/scripts/ui-audit.sh ${{ matrix.profile }} ${{ matrix.size }}
       - name: Upload screenshots and bounds
         if: always()
         uses: actions/upload-artifact@v4
