@@ -10,18 +10,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -30,7 +28,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.cibi.task.data.DailyReview
@@ -104,179 +104,189 @@ fun ProgressScreen(
         }
     }
     val inWeek: (String) -> Boolean = { date -> LocalDate.parse(date) in selectedWeek..end }
+    val resolve: (Boolean) -> Unit = { keepLocal ->
+        review?.let {
+            scope.launch {
+                try {
+                    weeklyReviews.resolveWeeklyConflict(it, keepLocal)
+                    message = null
+                } catch (_: Exception) {
+                    message = "Connect to resolve this review."
+                }
+            }
+        }
+    }
 
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-            Spacer(Modifier.height(28.dp))
-            Text("Progress", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold)
-            Text("A clear view of what you showed up for.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(24.dp))
-            Text("Streaks", style = MaterialTheme.typography.titleLarge)
-            Spacer(Modifier.height(8.dp))
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                FilterChip(
-                    selected = selectedHabit == null,
-                    onClick = { selectedHabitId = null },
-                    label = { Text("Daily reviews") },
-                    modifier = Modifier.heightIn(min = 48.dp),
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Apple.gutter)) {
+        Spacer(Modifier.height(28.dp))
+        LargeTitle("Progress", "A clear view of what you showed up for.")
+
+        SectionHeader("Streaks")
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            ChoicePill("Daily reviews", selected = selectedHabit == null, onClick = { selectedHabitId = null })
+            activeHabits.forEach { habit ->
+                ChoicePill(habit.title, selected = selectedHabit?.id == habit.id, onClick = { selectedHabitId = habit.id })
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+            StatTile("Current", selectedStreak.current, Apple.colors.orange, Modifier.weight(1f))
+            StatTile("Best", selectedStreak.best, MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(12.dp))
+        InsetGroup {
+            Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                ActivityCalendar(
+                    today,
+                    selectedActivityDay,
+                    activityState,
+                    onSelect = { selectedActivityDayText = it.toString() },
+                    modifier = Modifier.fillMaxWidth(),
                 )
-                activeHabits.forEach { habit ->
-                    FilterChip(
-                        selected = selectedHabit?.id == habit.id,
-                        onClick = { selectedHabitId = habit.id },
-                        label = { Text(habit.title) },
-                        modifier = Modifier.heightIn(min = 48.dp),
+            }
+            CellDivider()
+            CellRow {
+                Text(
+                    selectedActivityDay.format(DateTimeFormatter.ofPattern("EEE, d MMM")),
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    activityLabel(activityState(selectedActivityDay), selectedHabit != null),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = Apple.colors.secondaryLabel,
+                )
+            }
+            if (selectedHabit != null) {
+                CellDivider()
+                ActionCell("Open ${selectedHabit.title}", { onOpenHabit(selectedHabit.id) })
+            }
+        }
+        SectionFooter(
+            if (selectedHabit == null) {
+                "A day without a saved review breaks the streak. Today stays open until tomorrow."
+            } else {
+                "A missed or unrecorded scheduled day breaks the streak. Unscheduled days are skipped."
+            },
+        )
+
+        SectionHeader("Weekly review")
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            IconButton(onClick = {
+                selectedWeekText = selectedWeek.minusWeeks(1).toString()
+                message = null
+            }) {
+                Icon(
+                    Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                    contentDescription = "Previous week",
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            }
+            CalendarPickerButton(
+                date = selectedWeek,
+                onDateSelected = {
+                    selectedWeekText = weekStart(it).toString()
+                    message = null
+                },
+                label = "${selectedWeek.format(
+                    DateTimeFormatter.ofPattern("d MMM"),
+                )} – ${end.format(DateTimeFormatter.ofPattern("d MMM"))}",
+                maxDate = today,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(
+                onClick = {
+                    selectedWeekText = selectedWeek.plusWeeks(1).toString()
+                    message = null
+                },
+                enabled = selectedWeek < currentWeek,
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = "Next week",
+                    tint = if (selectedWeek < currentWeek) MaterialTheme.colorScheme.primary else Apple.colors.tertiaryLabel,
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        InsetGroup {
+            WeeklyMetric("Tasks", "${summary.completedTasks} of ${summary.plannedTasks} completed")
+            CellDivider()
+            WeeklyMetric("Habits", "${summary.successfulHabitCheckins} of ${summary.scheduledHabitCheckins} check-ins")
+            CellDivider()
+            WeeklyMetric("Daily reviews", "${summary.dailyReviews} saved")
+        }
+        Spacer(Modifier.height(16.dp))
+        InsetGroup {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                AppleTextField(
+                    worked,
+                    { worked = it.take(2000) },
+                    label = { Text("What worked this week?") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2,
+                )
+                AppleTextField(
+                    adjust,
+                    { adjust = it.take(2000) },
+                    label = { Text("What will you adjust next week?") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2,
+                )
+                PrimaryButton(
+                    onClick = {
+                        scope.launch {
+                            weeklyReviews.saveWeeklyReview(ownerId, selectedWeek.toString(), worked, adjust)
+                            message = "Weekly review saved on phone"
+                        }
+                    },
+                    enabled = worked.isNotBlank() || adjust.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(if (review == null) "Save weekly review" else "Update weekly review") }
+                if (review?.pending == true) StatusText("Saved on phone")
+                if (review?.conflict == true) {
+                    StatusText("Weekly review needs sync review", color = Apple.colors.red)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        TintedButton(onClick = { resolve(true) }, modifier = Modifier.weight(1f)) { Text("Keep mine") }
+                        TintedButton(onClick = { resolve(false) }, modifier = Modifier.weight(1f)) { Text("Use cloud") }
+                    }
+                }
+            }
+        }
+        if (message != null) SectionFooter(requireNotNull(message), color = Apple.colors.green)
+
+        val unfinished = tasks.filter { it.plannedDate?.let(inWeek) == true && !it.isDone && !it.incompleteReason.isNullOrBlank() }
+        if (unfinished.isNotEmpty()) {
+            SectionHeader("What got in the way")
+            InsetGroup {
+                unfinished.forEachIndexed { index, task ->
+                    if (index > 0) CellDivider()
+                    NoteCell(task.title, task.incompleteReason.orEmpty())
+                }
+            }
+        }
+        val notes = dailyReviews.filter { inWeek(it.reviewDate) && it.note.isNotBlank() }
+        if (notes.isNotEmpty()) {
+            SectionHeader("Daily reflections")
+            InsetGroup {
+                notes.forEachIndexed { index, dayReview ->
+                    if (index > 0) CellDivider()
+                    NoteCell(
+                        LocalDate.parse(dayReview.reviewDate).format(DateTimeFormatter.ofPattern("EEEE, d MMM")),
+                        dayReview.note,
                     )
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "${selectedStreak.current} current · ${selectedStreak.best} best",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Spacer(Modifier.height(8.dp))
         }
-        ActivityCalendar(
-            today,
-            selectedActivityDay,
-            activityState,
-            onSelect = { selectedActivityDayText = it.toString() },
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-            val selectedState = activityState(selectedActivityDay)
-            Text(
-                "${selectedActivityDay.format(
-                    DateTimeFormatter.ofPattern("EEE, d MMM"),
-                )} · ${activityLabel(selectedState, selectedHabit != null)}",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (selectedHabit != null) {
-                TextButton(onClick = { onOpenHabit(selectedHabit.id) }) { Text("Open ${selectedHabit.title}") }
-            }
-            Text(
-                if (selectedHabit == null) {
-                    "A day without a saved review breaks the streak. Today stays open until tomorrow."
-                } else {
-                    "A missed or unrecorded scheduled day breaks the streak. Unscheduled days are skipped."
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(24.dp))
-            HorizontalDivider()
-            Spacer(Modifier.height(16.dp))
-            Text("Weekly review", style = MaterialTheme.typography.titleLarge)
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                CalendarPickerButton(
-                    date = selectedWeek,
-                    onDateSelected = {
-                        selectedWeekText = weekStart(it).toString()
-                        message = null
-                    },
-                    label = selectedWeek.format(DateTimeFormatter.ofPattern("d MMM")),
-                    maxDate = today,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
-                        onClick = {
-                            selectedWeekText = selectedWeek.minusWeeks(1).toString()
-                            message = null
-                        },
-                        modifier = Modifier.weight(1f),
-                    ) { Text("Previous") }
-                    OutlinedButton(
-                        onClick = {
-                            selectedWeekText = selectedWeek.plusWeeks(1).toString()
-                            message = null
-                        },
-                        enabled = selectedWeek < currentWeek,
-                        modifier = Modifier.weight(1f),
-                    ) { Text("Next") }
-                }
-            }
-            Text("$selectedWeek to $end", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(8.dp))
-            WeeklyMetric("Tasks", "${summary.completedTasks} of ${summary.plannedTasks} completed")
-            WeeklyMetric("Habits", "${summary.successfulHabitCheckins} of ${summary.scheduledHabitCheckins} scheduled check-ins")
-            WeeklyMetric("Daily reviews", "${summary.dailyReviews} saved")
-            Spacer(Modifier.height(16.dp))
-            OutlinedTextField(
-                worked,
-                { worked = it.take(2000) },
-                label = { Text("What worked this week?") },
-                modifier = Modifier.fillMaxWidth(),
-                minLines = 2,
-            )
-            OutlinedTextField(
-                adjust,
-                { adjust = it.take(2000) },
-                label = { Text("What will you adjust next week?") },
-                modifier = Modifier.fillMaxWidth(),
-                minLines = 2,
-            )
-            Spacer(Modifier.height(8.dp))
-            Button(
-                onClick = {
-                    scope.launch {
-                        weeklyReviews.saveWeeklyReview(ownerId, selectedWeek.toString(), worked, adjust)
-                        message = "Weekly review saved on phone"
-                    }
-                },
-                enabled = worked.isNotBlank() || adjust.isNotBlank(),
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text(if (review == null) "Save weekly review" else "Update weekly review") }
-            if (message != null) Text(requireNotNull(message), color = MaterialTheme.colorScheme.primary)
-            if (review?.pending == true) Text("Saved on phone", style = MaterialTheme.typography.labelSmall)
-            if (review?.conflict == true) {
-                Text("Weekly review needs sync review", color = MaterialTheme.colorScheme.error)
-                Row {
-                    TextButton(onClick = {
-                        scope.launch {
-                            try {
-                                weeklyReviews.resolveWeeklyConflict(review, true)
-                                message = null
-                            } catch (
-                                _: Exception,
-                            ) {
-                                message = "Connect to resolve this review."
-                            }
-                        }
-                    }) { Text("Keep mine") }
-                    TextButton(onClick = {
-                        scope.launch {
-                            try {
-                                weeklyReviews.resolveWeeklyConflict(review, false)
-                                message = null
-                            } catch (
-                                _: Exception,
-                            ) {
-                                message = "Connect to resolve this review."
-                            }
-                        }
-                    }) { Text("Use cloud") }
-                }
-            }
-            val unfinished = tasks.filter { it.plannedDate?.let(inWeek) == true && !it.isDone && !it.incompleteReason.isNullOrBlank() }
-            if (unfinished.isNotEmpty()) {
-                Spacer(Modifier.height(24.dp))
-                Text("What got in the way", style = MaterialTheme.typography.titleMedium)
-                unfinished.forEach { task -> Text("${task.title}: ${task.incompleteReason}") }
-            }
-            val notes = dailyReviews.filter { inWeek(it.reviewDate) && it.note.isNotBlank() }
-            if (notes.isNotEmpty()) {
-                Spacer(Modifier.height(24.dp))
-                Text("Daily reflections", style = MaterialTheme.typography.titleMedium)
-                notes.forEach { dayReview -> Text("${dayReview.reviewDate}: ${dayReview.note}") }
-            }
-            Spacer(Modifier.height(28.dp))
-        }
+        Spacer(Modifier.height(32.dp))
     }
 }
 
@@ -292,13 +302,49 @@ private fun activityLabel(
         ActivityState.Future -> "Upcoming"
     }
 
+/** A Health-style stat: small label over a large rounded number with its unit. */
+@Composable
+private fun StatTile(
+    label: String,
+    days: Int,
+    tint: Color,
+    modifier: Modifier = Modifier,
+) {
+    InsetGroup(modifier) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(label, style = MaterialTheme.typography.titleSmall, color = tint)
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(days.toString(), style = MaterialTheme.typography.headlineLarge)
+                Text(
+                    if (days == 1) " day" else " days",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Apple.colors.secondaryLabel,
+                    modifier = Modifier.padding(bottom = 6.dp),
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun WeeklyMetric(
     label: String,
     value: String,
 ) {
-    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Text(label, modifier = Modifier.weight(1f))
-        Text(value, color = MaterialTheme.colorScheme.primary)
+    CellRow {
+        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).padding(end = 12.dp))
+        Text(value, style = MaterialTheme.typography.bodyLarge, color = Apple.colors.secondaryLabel)
+    }
+}
+
+@Composable
+private fun NoteCell(
+    title: String,
+    body: String,
+) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+        Text(body, style = MaterialTheme.typography.bodyMedium, color = Apple.colors.secondaryLabel)
     }
 }

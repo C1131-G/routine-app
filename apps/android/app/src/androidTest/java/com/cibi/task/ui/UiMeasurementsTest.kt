@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -208,7 +209,7 @@ class UiMeasurementsTest {
             composeRule.onNodeWithText("Edit habit").performScrollTo().performClick()
             capture(output, "habits-edit")
             composeRule.onNodeWithText("Cancel").performClick()
-            composeRule.onNodeWithText("← Habits").performScrollTo().performClick()
+            composeRule.onNodeWithContentDescription("Back to Habits").performScrollTo().performClick()
 
             composeRule.onAllNodes(hasText("Progress") and hasClickAction()).onFirst().performClick()
             capture(output, "progress")
