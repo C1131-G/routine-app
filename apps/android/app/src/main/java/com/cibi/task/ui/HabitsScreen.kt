@@ -281,13 +281,13 @@ private fun HabitDetail(
             Text(if (habit.kind == "quit") "A habit to leave" else "A habit to build", color = MaterialTheme.colorScheme.primary)
             if (habit.cue.isNotBlank()) Text("Cue: ${habit.cue}")
             Text("Scheduled: ${scheduleLabel(habit.daysMask)}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = onEdit) { Text("Edit habit") }
                 TextButton(onClick = onArchive) { Text(if (habit.archivedAt == null) "Archive" else "Restore") }
             }
             if (habit.conflict) {
                 Text("Habit needs sync review", color = MaterialTheme.colorScheme.error)
-                Row {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = { onResolveHabit(true) }) { Text("Keep mine") }
                     TextButton(onClick = { onResolveHabit(false) }) { Text("Use cloud") }
                 }
