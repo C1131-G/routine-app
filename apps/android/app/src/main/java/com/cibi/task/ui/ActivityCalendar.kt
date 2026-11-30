@@ -10,9 +10,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -26,10 +27,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.cibi.task.data.weekStart
 import java.time.LocalDate
@@ -74,11 +77,18 @@ fun ActivityCalendar(
                     val previous = endWeek.minusWeeks(4)
                     endWeekText = previous.toString()
                     onSelect(previous.plusDays(6))
-                }) { Icon(Icons.Filled.KeyboardArrowLeft, contentDescription = "Previous four weeks") }
+                }) {
+                    Icon(
+                        Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                        contentDescription = "Previous four weeks",
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
                 Text(
                     "${firstDay.format(DateTimeFormatter.ofPattern("d MMM"))} – ${lastDay.format(DateTimeFormatter.ofPattern("d MMM"))}",
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.titleSmall,
+                    textAlign = TextAlign.Center,
                 )
                 IconButton(
                     onClick = {
@@ -87,14 +97,14 @@ fun ActivityCalendar(
                         onSelect(minOf(next.plusDays(6), today))
                     },
                     enabled = endWeek < currentWeek,
-                ) { Icon(Icons.Filled.KeyboardArrowRight, contentDescription = "Next four weeks") }
+                ) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "Next four weeks") }
             }
             if (singleRowWeeks) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     weekdays.forEach { day ->
-                        Surface(modifier = Modifier.size(48.dp), color = MaterialTheme.colorScheme.surface) {
+                        Surface(modifier = Modifier.size(48.dp), color = Color.Transparent) {
                             androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                                Text(day, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(day.take(1), style = MaterialTheme.typography.labelSmall, color = Apple.colors.secondaryLabel)
                             }
                         }
                     }
@@ -110,18 +120,21 @@ fun ActivityCalendar(
                                 val date = firstDay.plusDays((week * 7 + weekday).toLong())
                                 val state = if (date > today) ActivityState.Future else stateFor(date)
                                 val colors = MaterialTheme.colorScheme
+                                val apple = Apple.colors
                                 val background =
                                     when (state) {
-                                        ActivityState.Done -> colors.primaryContainer
-                                        ActivityState.Missed -> colors.errorContainer
-                                        ActivityState.Empty -> colors.surfaceVariant
-                                        ActivityState.Unscheduled, ActivityState.Future -> colors.surface
+                                        ActivityState.Done -> apple.green
+                                        ActivityState.Missed -> apple.red.copy(alpha = 0.16f)
+                                        ActivityState.Empty -> apple.fill
+                                        ActivityState.Unscheduled, ActivityState.Future -> Color.Transparent
                                     }
                                 val foreground =
                                     when (state) {
-                                        ActivityState.Done -> colors.onPrimaryContainer
-                                        ActivityState.Missed -> colors.onErrorContainer
-                                        else -> colors.onSurfaceVariant
+                                        ActivityState.Done -> Color.White
+                                        ActivityState.Missed -> apple.red
+                                        ActivityState.Future -> apple.tertiaryLabel
+                                        ActivityState.Unscheduled -> apple.secondaryLabel
+                                        ActivityState.Empty -> colors.onSurface
                                     }
                                 val description =
                                     "${date.format(DateTimeFormatter.ofPattern("EEEE, d MMMM"))}" +
@@ -136,9 +149,16 @@ fun ActivityCalendar(
                                                 contentDescription = description
                                                 selected = selectedDate == date
                                             }.clickable(enabled = date <= today) { onSelect(date) },
-                                    shape = MaterialTheme.shapes.small,
+                                    shape = CircleShape,
                                     color = background,
-                                    border = if (selectedDate == date) BorderStroke(2.dp, colors.primary) else null,
+                                    border =
+                                        if (selectedDate ==
+                                            date
+                                        ) {
+                                            BorderStroke(2.dp, if (date == today) colors.primary else colors.onSurface)
+                                        } else {
+                                            null
+                                        },
                                 ) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                                         if (!singleRowWeeks) {
@@ -147,7 +167,7 @@ fun ActivityCalendar(
                                         Text(
                                             date.dayOfMonth.toString(),
                                             style = MaterialTheme.typography.labelLarge,
-                                            color = foreground,
+                                            color = if (date == today && state != ActivityState.Done) colors.primary else foreground,
                                             fontWeight = if (selectedDate == date || date == today) FontWeight.Bold else FontWeight.Normal,
                                         )
                                     }

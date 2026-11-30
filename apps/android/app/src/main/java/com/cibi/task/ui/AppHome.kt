@@ -14,23 +14,24 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Insights
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Today
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -40,6 +41,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.cibi.task.data.DailyReview
 import com.cibi.task.data.HabitRepository
@@ -71,20 +74,31 @@ fun AppHome(
     var focusHabitId by remember { mutableStateOf<String?>(null) }
     val stateHolder = rememberSaveableStateHolder()
     val tabs = listOf("Today", "Habits", "Progress", "Settings")
-    val icons = listOf(Icons.Filled.Today, Icons.Filled.AutoAwesome, Icons.Filled.Insights, Icons.Filled.Settings)
+    val icons = listOf(Icons.Rounded.CheckCircle, Icons.Rounded.Repeat, Icons.Rounded.BarChart, Icons.Rounded.Settings)
     BoxWithConstraints {
         val wide = maxWidth >= 600.dp
         Scaffold(
             bottomBar = {
                 if (!wide) {
-                    NavigationBar {
-                        tabs.forEachIndexed { index, title ->
-                            NavigationBarItem(
-                                selected = tab == index,
-                                onClick = { tab = index },
-                                icon = { Icon(icons[index], contentDescription = null) },
-                                label = { Text(title) },
-                            )
+                    Column {
+                        HorizontalDivider(thickness = 0.5.dp, color = Apple.colors.separator)
+                        NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 0.dp) {
+                            tabs.forEachIndexed { index, title ->
+                                NavigationBarItem(
+                                    selected = tab == index,
+                                    onClick = { tab = index },
+                                    icon = { Icon(icons[index], contentDescription = null) },
+                                    label = { Text(title, style = MaterialTheme.typography.labelSmall) },
+                                    colors =
+                                        NavigationBarItemDefaults.colors(
+                                            selectedIconColor = MaterialTheme.colorScheme.primary,
+                                            selectedTextColor = MaterialTheme.colorScheme.primary,
+                                            indicatorColor = Color.Transparent,
+                                            unselectedIconColor = Apple.colors.secondaryLabel,
+                                            unselectedTextColor = Apple.colors.secondaryLabel,
+                                        ),
+                                )
+                            }
                         }
                     }
                 }
@@ -92,16 +106,25 @@ fun AppHome(
         ) { padding ->
             Row(modifier = Modifier.fillMaxSize().padding(padding)) {
                 if (wide) {
-                    NavigationRail {
+                    NavigationRail(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                         tabs.forEachIndexed { index, title ->
                             NavigationRailItem(
                                 selected = tab == index,
                                 onClick = { tab = index },
                                 icon = { Icon(icons[index], contentDescription = null) },
-                                label = { Text(title) },
+                                label = { Text(title, style = MaterialTheme.typography.labelSmall) },
+                                colors =
+                                    NavigationRailItemDefaults.colors(
+                                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                                        indicatorColor = Color.Transparent,
+                                        unselectedIconColor = Apple.colors.secondaryLabel,
+                                        unselectedTextColor = Apple.colors.secondaryLabel,
+                                    ),
                             )
                         }
                     }
+                    VerticalDivider(thickness = 0.5.dp, color = Apple.colors.separator)
                 }
                 Column(modifier = Modifier.fillMaxSize()) {
                     stateHolder.SaveableStateProvider(tab) {
@@ -152,46 +175,52 @@ private fun SettingsScreen(
 ) {
     var confirmDelete by remember { mutableStateOf(false) }
     var confirmation by remember { mutableStateOf("") }
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Apple.gutter)) {
         Spacer(Modifier.height(28.dp))
-        Text("Settings", style = MaterialTheme.typography.headlineLarge)
-        Text("Your space, your records.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (message != null) Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Card(modifier = Modifier.fillMaxWidth().padding(top = 24.dp)) {
-            Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Your data", style = MaterialTheme.typography.titleLarge)
-                Text("Plans, habits, and reviews are saved on this phone and synced when connected.")
-                TextButton(onClick = onSync, enabled = !busy) { Text("Sync now") }
-                TextButton(onClick = onExport, enabled = !busy) { Text("Export all data") }
+        LargeTitle("Settings", "Your space, your records.")
+        if (message != null) {
+            Text(
+                message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = Apple.colors.secondaryLabel,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+        SectionHeader("Your data")
+        InsetGroup {
+            CellRow {
                 Text(
-                    "The export includes unsynced changes. Keep the JSON file private.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    "Plans, habits, and reviews are saved on this phone and synced when connected.",
+                    style = MaterialTheme.typography.bodyMedium,
                 )
             }
+            CellDivider()
+            ActionCell("Sync now", onSync, enabled = !busy)
+            CellDivider()
+            ActionCell("Export all data", onExport, enabled = !busy)
         }
-        Card(modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
-            Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Account", style = MaterialTheme.typography.titleLarge)
-                TextButton(onClick = onSignOut, enabled = !busy) { Text("Sign out") }
-                OutlinedButton(onClick = { confirmDelete = true }, enabled = !busy) { Text("Delete all Routine data") }
-                Text(
-                    "Deletes your records from this phone and Supabase. Your sign-in account stays available.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+        SectionFooter("The export includes unsynced changes. Keep the JSON file private.")
+        SectionHeader("Account")
+        InsetGroup {
+            ActionCell("Sign out", onSignOut, enabled = !busy)
+            CellDivider()
+            ActionCell("Delete all Routine data", { confirmDelete = true }, enabled = !busy, destructive = true)
         }
-        Spacer(Modifier.height(28.dp))
+        SectionFooter("Deletes your records from this phone and Supabase. Your sign-in account stays available.")
+        Spacer(Modifier.height(32.dp))
     }
     if (confirmDelete) {
+        val canDelete = !busy && confirmation == "DELETE"
         AlertDialog(
             onDismissRequest = { if (!busy) confirmDelete = false },
-            title = { Text("Delete all Routine data?") },
+            title = { Text("Delete all Routine data?", style = MaterialTheme.typography.titleMedium) },
             text = {
-                Column {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
                         "This removes your tasks, reviews, habits, and older saved data. Export first if you want a copy. Type DELETE to confirm.",
+                        style = MaterialTheme.typography.bodyMedium,
                     )
-                    OutlinedTextField(
+                    AppleTextField(
                         value = confirmation,
                         onValueChange = { confirmation = it },
                         label = { Text("Type DELETE") },
@@ -207,10 +236,10 @@ private fun SettingsScreen(
                         confirmation = ""
                         onDeleteData()
                     },
-                    enabled = !busy && confirmation == "DELETE",
-                ) { Text("Delete data", color = MaterialTheme.colorScheme.error) }
+                    enabled = canDelete,
+                ) { Text("Delete data", color = if (canDelete) Apple.colors.red else Apple.colors.tertiaryLabel) }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel", fontWeight = FontWeight.Normal) } },
         )
     }
 }

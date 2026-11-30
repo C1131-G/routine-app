@@ -3,10 +3,10 @@
 package com.cibi.task.ui
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,16 +14,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,11 +30,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.cibi.task.R
 import com.cibi.task.data.DailyReview
@@ -43,9 +46,6 @@ import com.cibi.task.data.HabitRepository
 import com.cibi.task.data.TaskEntity
 import com.cibi.task.data.WeeklyReviewRepository
 import kotlinx.coroutines.flow.Flow
-
-private val indigo = Color(0xFF4453B8)
-private val paper = Color(0xFFF8F8F5)
 
 @Composable
 fun RoutineScreen(
@@ -73,27 +73,7 @@ fun RoutineScreen(
     onExport: () -> Unit,
     onDeleteData: () -> Unit,
 ) {
-    MaterialTheme(
-        colorScheme =
-            if (isSystemInDarkTheme()) {
-                darkColorScheme(
-                    primary = Color(0xFFB6C1FF),
-                    primaryContainer = Color(0xFF303E89),
-                    background = Color(0xFF12131A),
-                    surface = Color(0xFF1D1E26),
-                    surfaceVariant = Color(0xFF2A2C38),
-                )
-            } else {
-                lightColorScheme(
-                    primary = indigo,
-                    primaryContainer = Color(0xFFE4E8FF),
-                    background = paper,
-                    surface = Color.White,
-                    surfaceVariant = Color(0xFFF0F1F5),
-                    outline = Color(0xFFD9DCE8),
-                )
-            },
-    ) {
+    AppleTheme {
         Surface(modifier = Modifier.fillMaxSize()) {
             when {
                 !configured ->
@@ -136,6 +116,26 @@ fun RoutineScreen(
 }
 
 @Composable
+private fun AppMark(size: Dp) {
+    Box(
+        modifier =
+            Modifier
+                .size(size)
+                .shadow(8.dp, RoundedCornerShape(size * 0.225f), ambientColor = MaterialTheme.colorScheme.primary)
+                .clip(RoundedCornerShape(size * 0.225f))
+                .background(MaterialTheme.colorScheme.primary),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            painter = painterResource(R.drawable.ic_routine_mark),
+            contentDescription = null,
+            colorFilter = ColorFilter.tint(Color.White),
+            modifier = Modifier.size(size * 0.6f),
+        )
+    }
+}
+
+@Composable
 private fun CenterMessage(
     title: String,
     detail: String,
@@ -148,20 +148,18 @@ private fun CenterMessage(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Image(
-            painter = painterResource(R.drawable.ic_routine_mark),
-            contentDescription = null,
-            colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.primary),
-            modifier = Modifier.size(64.dp),
-        )
-        Spacer(Modifier.height(16.dp))
-        if (progress) CircularProgressIndicator()
-        Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(12.dp))
-        Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (action != null && onAction != null) {
+        AppMark(72.dp)
+        Spacer(Modifier.height(24.dp))
+        Text(title, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(8.dp))
+        Text(detail, style = MaterialTheme.typography.bodyLarge, color = Apple.colors.secondaryLabel, textAlign = TextAlign.Center)
+        if (progress) {
             Spacer(Modifier.height(24.dp))
-            Button(onClick = onAction) { Text(action) }
+            CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.5.dp, color = Apple.colors.secondaryLabel)
+        }
+        if (action != null && onAction != null) {
+            Spacer(Modifier.height(28.dp))
+            PrimaryButton(onClick = onAction, modifier = Modifier.widthIn(min = 200.dp)) { Text(action) }
         }
     }
 }
@@ -180,34 +178,37 @@ private fun LoginScreen(
                 .fillMaxSize()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(28.dp),
+                .padding(horizontal = 24.dp, vertical = 32.dp)
+                .widthIn(max = 480.dp),
         verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Image(
-                painter = painterResource(R.drawable.ic_routine_mark),
-                contentDescription = null,
-                colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.primary),
-                modifier = Modifier.size(36.dp),
-            )
-            Text(
-                "Routine",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-        Spacer(Modifier.height(16.dp))
-        Text("Welcome back", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold)
-        Text("Sign in to your private space.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(28.dp))
-        OutlinedTextField(email, { email = it }, label = { Text("Email") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        AppMark(80.dp)
+        Spacer(Modifier.height(24.dp))
+        Text("Welcome back", style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "Sign in to your private space.",
+            style = MaterialTheme.typography.bodyLarge,
+            color = Apple.colors.secondaryLabel,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(32.dp))
+        AppleTextField(
+            email,
+            { email = it },
+            label = { Text("Email") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+            modifier = Modifier.fillMaxWidth(),
+        )
         Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
+        AppleTextField(
             password,
             { password = it },
             label = { Text("Password") },
             visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -215,19 +216,19 @@ private fun LoginScreen(
             Spacer(Modifier.height(12.dp))
             Text(
                 message,
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
                 color =
-                    if (message.startsWith(
-                            "Your Routine data was deleted",
-                        )
-                    ) {
-                        MaterialTheme.colorScheme.primary
+                    if (message.startsWith("Your Routine data was deleted")) {
+                        Apple.colors.green
                     } else {
-                        MaterialTheme.colorScheme.error
+                        Apple.colors.red
                     },
             )
         }
         Spacer(Modifier.height(24.dp))
-        Button(
+        PrimaryButton(
             onClick = { onSignIn(email, password) },
             enabled = !busy && email.isNotBlank() && password.isNotBlank(),
             modifier = Modifier.fillMaxWidth(),

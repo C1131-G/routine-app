@@ -2,7 +2,7 @@
 
 package com.cibi.task.ui
 
-import androidx.compose.foundation.Image
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -13,22 +13,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,11 +35,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
-import com.cibi.task.R
 import com.cibi.task.data.DailyReview
 import com.cibi.task.data.TaskEntity
 import com.cibi.task.data.tasksReadyForReview
@@ -112,42 +103,30 @@ fun PlanningScreen(
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Apple.gutter),
     ) {
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(12.dp))
+        // Toolbar: actions sit top-right, as in an iOS navigation bar.
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Image(
-                painter = painterResource(R.drawable.ic_routine_mark),
-                contentDescription = null,
-                colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.primary),
-                modifier = Modifier.size(28.dp),
-            )
-            Text(
-                "Routine",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.weight(1f).padding(start = 8.dp),
-            )
+            Spacer(Modifier.weight(1f))
             if (selected != today) {
                 TextButton(onClick = {
                     selectedDateText = today.toString()
                     reviewMode = false
-                }) { Text("Today") }
+                }) { Text("Today", fontWeight = FontWeight.Normal) }
             }
-            TextButton(onClick = onSync) { Text("Sync") }
+            TextButton(onClick = onSync) { Text("Sync", fontWeight = FontWeight.Normal) }
         }
-        Text(
+        LargeTitle(
             if (selected == today) {
                 "Today"
             } else if (selected == today.plusDays(1)) {
                 "Tomorrow"
             } else {
-                selected.toString()
+                selected.format(DateTimeFormatter.ofPattern("d MMMM"))
             },
-            style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.SemiBold,
+            selected.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")),
         )
-        Text(selected.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(12.dp))
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -157,7 +136,13 @@ fun PlanningScreen(
             IconButton(onClick = {
                 selectedDateText = selected.minusDays(1).toString()
                 reviewMode = false
-            }) { Icon(Icons.Filled.KeyboardArrowLeft, contentDescription = "Previous day") }
+            }) {
+                Icon(
+                    Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                    contentDescription = "Previous day",
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            }
             CalendarPickerButton(
                 date = selected,
                 onDateSelected = {
@@ -170,59 +155,91 @@ fun PlanningScreen(
             IconButton(onClick = {
                 selectedDateText = selected.plusDays(1).toString()
                 reviewMode = false
-            }) { Icon(Icons.Filled.KeyboardArrowRight, contentDescription = "Next day") }
+            }) {
+                Icon(
+                    Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = "Next day",
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            }
         }
-        if (message != null) Text(message, color = MaterialTheme.colorScheme.error)
-        Spacer(Modifier.height(24.dp))
-        Text("Your plan", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-        Text("${tasks.count { it.isDone }} of ${tasks.size} completed", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (tasks.isEmpty()) {
-            Spacer(Modifier.height(16.dp))
-            Text("Nothing planned yet. Add the first thing you want to do.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (message != null) {
+            Text(message, style = MaterialTheme.typography.bodyMedium, color = Apple.colors.red, modifier = Modifier.padding(top = 8.dp))
         }
-        tasks.forEach { task ->
-            TaskRow(task, onToggleTask, onReviewDetail, onResolveConflict, onEdit = { editing = task })
-            HorizontalDivider()
+
+        SectionHeader("Your plan", trailing = "${tasks.count { it.isDone }} of ${tasks.size} completed")
+        InsetGroup {
+            if (tasks.isEmpty()) {
+                CellRow {
+                    Text(
+                        "Nothing planned yet. Add the first thing you want to do.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Apple.colors.secondaryLabel,
+                    )
+                }
+            }
+            tasks.forEachIndexed { index, task ->
+                if (index > 0) CellDivider(start = 60.dp)
+                TaskRow(task, onToggleTask, onReviewDetail, onResolveConflict, onEdit = { editing = task })
+            }
         }
-        Spacer(Modifier.height(20.dp))
-        TaskEditor(
-            key = "new-$selected",
-            initialTitle = "",
-            initialDate = selected.toString(),
-            initialTime = null,
-            initialFrequency = "once",
-            submitLabel = "Add to plan",
-            onSubmit = { title, day, time, frequency -> onAddTask(title, day, time, frequency) },
-        )
+
+        SectionHeader("New task")
+        InsetGroup {
+            Column(modifier = Modifier.padding(16.dp)) {
+                TaskEditor(
+                    key = "new-$selected",
+                    initialTitle = "",
+                    initialDate = selected.toString(),
+                    initialTime = null,
+                    initialFrequency = "once",
+                    submitLabel = "Add to plan",
+                    onSubmit = { title, day, time, frequency -> onAddTask(title, day, time, frequency) },
+                )
+            }
+        }
+
         Spacer(Modifier.height(28.dp))
         if (selected <= today && reviewReady) {
-            OutlinedButton(onClick = { reviewMode = !reviewMode }, modifier = Modifier.fillMaxWidth()) {
+            TintedButton(onClick = { reviewMode = !reviewMode }, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
                 Text(if (reviewed) "View daily review" else "Review this day")
             }
             if (reviewMode) {
-                Spacer(Modifier.height(12.dp))
-                Text("Evening review", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                Text("${tasks.count { it.isDone }} done · ${tasks.count { !it.isDone }} not done")
-                tasks.filterNot { it.isDone }.forEach { task ->
-                    Spacer(Modifier.height(8.dp))
-                    Text(task.title, fontWeight = FontWeight.Medium)
-                    Text("Why: ${task.incompleteReason}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (!task.reviewNote.isNullOrBlank()) Text(task.reviewNote, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = reviewNote,
-                    onValueChange = { reviewNote = it.take(2000) },
-                    label = { Text("What did you learn today? (optional)") },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 2,
+                SectionHeader(
+                    "Evening review",
+                    trailing = "${tasks.count { it.isDone }} done · ${tasks.count { !it.isDone }} not done",
                 )
-                Spacer(Modifier.height(8.dp))
-                Button(
-                    onClick = { onCompleteReview(selected.toString(), reviewNote) },
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text(if (reviewed) "Update review and tomorrow's plan" else "Finish review and plan tomorrow") }
-                if (reviewed) Text("Review saved", color = MaterialTheme.colorScheme.primary)
+                InsetGroup {
+                    tasks.filterNot { it.isDone }.forEachIndexed { index, task ->
+                        if (index > 0) CellDivider()
+                        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                            Text(task.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                            Text(
+                                "Why: ${task.incompleteReason}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Apple.colors.secondaryLabel,
+                            )
+                            if (!task.reviewNote.isNullOrBlank()) {
+                                Text(task.reviewNote, style = MaterialTheme.typography.bodyMedium, color = Apple.colors.secondaryLabel)
+                            }
+                        }
+                    }
+                    if (tasks.any { !it.isDone }) CellDivider()
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        AppleTextField(
+                            value = reviewNote,
+                            onValueChange = { reviewNote = it.take(2000) },
+                            label = { Text("What did you learn today? (optional)") },
+                            modifier = Modifier.fillMaxWidth(),
+                            minLines = 2,
+                        )
+                        PrimaryButton(
+                            onClick = { onCompleteReview(selected.toString(), reviewNote) },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text(if (reviewed) "Update review and tomorrow's plan" else "Finish review and plan tomorrow") }
+                    }
+                }
+                if (reviewed) SectionFooter("Review saved", color = Apple.colors.green)
             }
         } else if (selected <= today) {
             Text(
@@ -231,15 +248,17 @@ fun PlanningScreen(
                 } else {
                     "Mark every task done or not done to unlock the review ($markedCount/${tasks.size})."
                 },
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+                color = Apple.colors.secondaryLabel,
+                modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(32.dp))
     }
     editing?.let { task ->
         AlertDialog(
             onDismissRequest = { editing = null },
-            title = { Text("Edit task") },
+            title = { Text("Edit task", style = MaterialTheme.typography.titleMedium) },
             text = {
                 Column(modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                     TaskEditor(
@@ -256,7 +275,7 @@ fun PlanningScreen(
                     )
                 }
             },
-            confirmButton = { TextButton(onClick = { editing = null }) { Text("Close") } },
+            confirmButton = { TextButton(onClick = { editing = null }) { Text("Close", fontWeight = FontWeight.Normal) } },
         )
     }
 }
@@ -270,44 +289,54 @@ private fun TaskRow(
     onEdit: () -> Unit,
 ) {
     var editingReason by remember(task.id) { mutableStateOf(false) }
-    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+    val titleColor by animateColorAsState(
+        if (task.isDone) Apple.colors.secondaryLabel else MaterialTheme.colorScheme.onSurface,
+        Apple.settle(),
+        label = "taskTitle",
+    )
+    Column(modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Checkbox(checked = task.isDone, onCheckedChange = { onToggle(task) })
-            Column(modifier = Modifier.weight(1f).padding(start = 8.dp)) {
-                Text(task.title, fontWeight = FontWeight.Medium)
+            CompletionCircle(checked = task.isDone, onCheckedChange = { onToggle(task) })
+            Column(modifier = Modifier.weight(1f).padding(start = 4.dp)) {
+                Text(
+                    task.title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = titleColor,
+                    textDecoration = if (task.isDone) TextDecoration.LineThrough else null,
+                )
                 val detail = listOfNotNull(task.dueTime?.take(5), task.frequency.takeIf { it != "once" }).joinToString(" · ")
                 if (detail.isNotEmpty()) {
+                    Text(detail, style = MaterialTheme.typography.bodySmall, color = Apple.colors.secondaryLabel)
+                }
+                if (!task.isDone && !task.incompleteReason.isNullOrBlank()) {
                     Text(
-                        detail,
+                        "Not done: ${task.incompleteReason}",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = Apple.colors.orange,
                     )
                 }
-                if (task.pending) {
-                    Text(
-                        "Saved on phone",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (task.conflict) {
-                    Text("Needs sync review", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
-                }
+                if (task.pending) StatusText("Saved on phone")
+                if (task.conflict) StatusText("Needs sync review", color = Apple.colors.red)
             }
-            TextButton(onClick = onEdit) { Text("Edit") }
+            TextButton(onClick = onEdit) { Text("Edit", fontWeight = FontWeight.Normal) }
         }
         if (!task.isDone) {
-            if (!task.incompleteReason.isNullOrBlank()) {
-                Text("Not done: ${task.incompleteReason}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            TextButton(onClick = { editingReason = true }) {
-                Text(if (task.incompleteReason.isNullOrBlank()) "Mark not done" else "Edit reason")
+            TextButton(onClick = { editingReason = true }, modifier = Modifier.padding(start = 40.dp)) {
+                Text(
+                    if (task.incompleteReason.isNullOrBlank()) "Mark not done" else "Edit reason",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Apple.colors.secondaryLabel,
+                )
             }
         }
         if (task.conflict) {
-            TextButton(onClick = { onResolveConflict(task, true) }, modifier = Modifier.fillMaxWidth()) { Text("Keep mine") }
-            Spacer(Modifier.height(8.dp))
-            TextButton(onClick = { onResolveConflict(task, false) }, modifier = Modifier.fillMaxWidth()) { Text("Use cloud") }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 52.dp, end = 12.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                TintedButton(onClick = { onResolveConflict(task, true) }, modifier = Modifier.weight(1f)) { Text("Keep mine") }
+                TintedButton(onClick = { onResolveConflict(task, false) }, modifier = Modifier.weight(1f)) { Text("Use cloud") }
+            }
         }
     }
     if (editingReason) {
@@ -315,17 +344,17 @@ private fun TaskRow(
         var note by remember(task.id, task.reviewNote) { mutableStateOf(task.reviewNote.orEmpty()) }
         AlertDialog(
             onDismissRequest = { editingReason = false },
-            title = { Text("Mark not done") },
+            title = { Text("Mark not done", style = MaterialTheme.typography.titleMedium) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(task.title)
-                    OutlinedTextField(
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(task.title, style = MaterialTheme.typography.bodyMedium, color = Apple.colors.secondaryLabel)
+                    AppleTextField(
                         reason,
                         { reason = it.take(240) },
                         label = { Text("Why wasn't this done?") },
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    OutlinedTextField(
+                    AppleTextField(
                         note,
                         { note = it.take(2000) },
                         label = { Text("Note (optional)") },
@@ -342,7 +371,7 @@ private fun TaskRow(
                     enabled = reason.isNotBlank(),
                 ) { Text("Save") }
             },
-            dismissButton = { TextButton(onClick = { editingReason = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { editingReason = false }) { Text("Cancel", fontWeight = FontWeight.Normal) } },
         )
     }
 }
@@ -362,43 +391,39 @@ private fun TaskEditor(
     var time by remember(key) { mutableStateOf(initialTime?.let { LocalTime.parse(it.take(5)) }) }
     var frequency by remember(key) { mutableStateOf(initialFrequency) }
     Column {
-        OutlinedTextField(title, { title = it.take(240) }, label = { Text("Task") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+        AppleTextField(title, { title = it.take(240) }, label = { Text("Task") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
         Spacer(Modifier.height(8.dp))
         var optionsExpanded by remember(key) { mutableStateOf(initialTitle.isNotBlank()) }
         TextButton(onClick = { optionsExpanded = !optionsExpanded }) {
-            Text(if (optionsExpanded) "Fewer options" else "Date, time and repeat")
+            Text(if (optionsExpanded) "Fewer options" else "Date, time and repeat", fontWeight = FontWeight.Normal)
         }
         if (optionsExpanded) {
             Spacer(Modifier.height(8.dp))
-            Text("Date", style = MaterialTheme.typography.labelLarge)
-            Spacer(Modifier.height(8.dp))
+            FieldLabel("Date")
             CalendarPickerButton(date = date, onDateSelected = { date = it }, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(16.dp))
-            Text("Time (optional)", style = MaterialTheme.typography.labelLarge)
-            Spacer(Modifier.height(8.dp))
+            FieldLabel("Time (optional)")
             ClockPickerButton(time = time, onTimeSelected = { time = it }, modifier = Modifier.fillMaxWidth())
             if (time != null) {
                 Spacer(Modifier.height(8.dp))
-                TextButton(onClick = { time = null }, modifier = Modifier.fillMaxWidth()) { Text("Clear time") }
+                TextButton(onClick = { time = null }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Clear time", fontWeight = FontWeight.Normal, color = Apple.colors.red)
+                }
             }
             Spacer(Modifier.height(16.dp))
+            FieldLabel("Repeat")
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 frequencies.forEach { choice ->
-                    FilterChip(
-                        selected = frequency == choice,
-                        onClick = { frequency = choice },
-                        label = { Text(choice) },
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    )
+                    ChoicePill(text = choice, selected = frequency == choice, onClick = { frequency = choice })
                 }
             }
         }
         Spacer(Modifier.height(16.dp))
-        Button(
+        PrimaryButton(
             onClick = {
                 onSubmit(title.trim(), date.toString(), time?.toString(), frequency)
                 title = ""
@@ -413,4 +438,14 @@ private fun TaskEditor(
             modifier = Modifier.fillMaxWidth(),
         ) { Text(submitLabel) }
     }
+}
+
+@Composable
+fun FieldLabel(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodySmall,
+        color = Apple.colors.secondaryLabel,
+        modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
+    )
 }
