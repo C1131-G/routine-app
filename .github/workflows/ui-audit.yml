@@ -19,6 +19,7 @@ jobs:
   capture:
     name: ${{ matrix.profile }} viewport
     runs-on: ubuntu-latest
+    timeout-minutes: 8
     permissions:
       contents: read
     strategy:
@@ -52,6 +53,8 @@ jobs:
         run: sdkmanager "platforms;android-36" "build-tools;35.0.0"
       - uses: gradle/actions/setup-gradle@v4
         if: ${{ inputs.profile == 'all' || inputs.profile == matrix.profile }}
+        with:
+          cache-read-only: true
       - name: Enable KVM
         if: ${{ inputs.profile == 'all' || inputs.profile == matrix.profile }}
         run: |
@@ -81,4 +84,4 @@ jobs:
           path: |
             apps/android/app/build/reports/androidTests/connected/debug/
             apps/android/app/build/outputs/androidTest-results/connected/
-          if-no-files-found: ignore
+          if-no-files-found: warn
