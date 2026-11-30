@@ -57,8 +57,8 @@ fun AppHome(
     habits: HabitRepository,
     weeklyReviews: WeeklyReviewRepository,
     message: String?,
-    onAddTask: (String, String, String?, String) -> Unit,
-    onEditTask: (TaskEntity, String, String, String?, String) -> Unit,
+    onAddTask: (String, String, String?, String, String) -> Unit,
+    onEditTask: (TaskEntity, String, String, String?, String, String) -> Unit,
     onReviewDetail: (TaskEntity, String, String) -> Unit,
     onCompleteReview: (String, String) -> Unit,
     onToggleTask: (TaskEntity) -> Unit,
@@ -187,6 +187,7 @@ private fun SettingsScreen(
             ActionCell("Export all data", onExport, enabled = !busy)
         }
         SectionFooter("The export includes unsynced changes. Keep the JSON file private.")
+        ReviewSettingsSection()
         SectionHeader("Account")
         InsetGroup {
             ActionCell("Sign out", onSignOut, enabled = !busy)

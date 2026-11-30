@@ -13,6 +13,11 @@ class WeeklyReviewRepository(
 ) {
     private val syncEngine = WeeklyReviewSync(weeklyReviews, supabase)
 
+    suspend fun hasReview(
+        ownerId: String,
+        weekStart: String,
+    ): Boolean = weeklyReviews.byWeek(ownerId, weekStart) != null
+
     fun observeWeeklyReviews(ownerId: String) = weeklyReviews.observe(ownerId)
 
     suspend fun saveWeeklyReview(

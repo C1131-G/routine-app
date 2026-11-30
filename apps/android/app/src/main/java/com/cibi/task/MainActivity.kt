@@ -1,8 +1,10 @@
 package com.cibi.task
 
+import android.Manifest
 import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -18,6 +20,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.work.WorkManager
+import com.cibi.task.data.ReviewReminders
 import com.cibi.task.data.TaskEntity
 import com.cibi.task.ui.RoutineScreen
 import io.github.jan.supabase.auth.auth
@@ -40,6 +43,20 @@ class MainActivity : FragmentActivity() {
     private var signingIn = false
     private val app get() = application as RoutineApplication
     private val preferences by lazy { getSharedPreferences("routine-lock", MODE_PRIVATE) }
+
+    // Review reminders are on by default, so the app asks once, after sign-in, to post them.
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    private fun askForReminderPermissionOnce() {
+        val reviews = getSharedPreferences("routine-reviews", MODE_PRIVATE)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !reviews.getBoolean("asked-notifications", false) &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            reviews.edit().putBoolean("asked-notifications", true).apply()
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
 
     private val credentialResult =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -71,6 +88,7 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        ReviewReminders.schedule(this)
         val client = app.supabase
         ownerId = preferences.getString("owner-id", null)
         locked = ownerId != null
@@ -91,6 +109,7 @@ class MainActivity : FragmentActivity() {
                             loading = false
                             maybeAutoUnlock()
                             app.tasks.scheduleSync()
+                            askForReminderPermissionOnce()
                         }
                         is SessionStatus.NotAuthenticated -> {
                             ownerId = null
@@ -207,9 +226,10 @@ class MainActivity : FragmentActivity() {
         day: String,
         time: String?,
         frequency: String,
+        category: String,
     ) {
         val user = ownerId ?: return
-        lifecycleScope.launch { app.tasks.add(user, title, day, time, frequency) }
+        lifecycleScope.launch { app.tasks.add(user, title, day, time, frequency, category) }
     }
 
     private fun editTask(
@@ -218,8 +238,9 @@ class MainActivity : FragmentActivity() {
         day: String,
         time: String?,
         frequency: String,
+        category: String,
     ) {
-        lifecycleScope.launch { app.tasks.updateTask(task, title, day, time, frequency) }
+        lifecycleScope.launch { app.tasks.updateTask(task, title, day, time, frequency, category) }
     }
 
     private fun deleteTask(task: TaskEntity) {

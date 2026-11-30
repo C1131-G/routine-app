@@ -30,6 +30,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -140,6 +141,51 @@ fun OutcomePill(
                 Spacer(Modifier.width(4.dp))
             }
             Text(text, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
+    }
+}
+
+/**
+ * The "not done" control on a row: just a cross. Quiet gray until tapped, then an orange
+ * filled circle, so it reads as an outcome without a label competing with the title.
+ */
+@Composable
+fun NotDoneButton(
+    selected: Boolean,
+    onClick: () -> Unit,
+    description: String,
+    modifier: Modifier = Modifier,
+) {
+    val haptics = LocalHapticFeedback.current
+    val pop = rememberPop(selected)
+    val fill by animateColorAsState(if (selected) Apple.colors.orange else Color.Transparent, Apple.settle(), label = "notDoneFill")
+    val cross by animateColorAsState(if (selected) Color.White else Apple.colors.tertiaryLabel, Apple.settle(), label = "notDoneCross")
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier =
+            modifier
+                .size(48.dp)
+                .selectable(
+                    selected = selected,
+                    role = Role.Checkbox,
+                    interactionSource = null,
+                    indication = null,
+                    onClick = {
+                        haptics.performHapticFeedback(if (selected) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
+                        onClick()
+                    },
+                ).semantics { contentDescription = description },
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier =
+                Modifier
+                    .size(28.dp)
+                    .scale(pop)
+                    .clip(CircleShape)
+                    .background(fill),
+        ) {
+            Icon(Icons.Rounded.Close, contentDescription = null, tint = cross, modifier = Modifier.size(18.dp))
         }
     }
 }

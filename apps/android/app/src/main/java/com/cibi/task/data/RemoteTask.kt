@@ -18,10 +18,25 @@ data class RemoteTask(
     @EncodeDefault(EncodeDefault.Mode.ALWAYS) @SerialName("series_id") val seriesId: String? = null,
     @EncodeDefault(EncodeDefault.Mode.ALWAYS) @SerialName("incomplete_reason") val incompleteReason: String? = null,
     @EncodeDefault(EncodeDefault.Mode.ALWAYS) @SerialName("review_note") val reviewNote: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS) val category: String? = null,
 )
 
 fun TaskEntity.toRemote() =
-    RemoteTask(id, ownerId, title, isDone, updatedAt, deletedAt, plannedDate, dueTime, frequency, seriesId, incompleteReason, reviewNote)
+    RemoteTask(
+        id,
+        ownerId,
+        title,
+        isDone,
+        updatedAt,
+        deletedAt,
+        plannedDate,
+        dueTime,
+        frequency,
+        seriesId,
+        incompleteReason,
+        reviewNote,
+        category,
+    )
 
 fun RemoteTask.toLocal() =
     TaskEntity(
@@ -38,4 +53,5 @@ fun RemoteTask.toLocal() =
         seriesId = seriesId,
         incompleteReason = incompleteReason,
         reviewNote = reviewNote,
+        category = category,
     )

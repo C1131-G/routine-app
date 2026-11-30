@@ -47,6 +47,7 @@ import java.time.format.DateTimeFormatter
 
 enum class ActivityState {
     Done,
+    Partial,
     Missed,
     Empty,
     Unscheduled,
@@ -197,12 +198,14 @@ private fun DayCell(
     val circle =
         when (state) {
             ActivityState.Done -> apple.orange
+            ActivityState.Partial -> apple.orange.copy(alpha = 0.22f)
             ActivityState.Missed -> apple.red.copy(alpha = 0.16f)
             else -> Color.Transparent
         }
     val number =
         when {
             state == ActivityState.Done -> Color.White
+            state == ActivityState.Partial -> apple.orange
             state == ActivityState.Missed -> apple.red
             isToday -> primary
             state == ActivityState.Future -> apple.tertiaryLabel
@@ -215,6 +218,7 @@ private fun DayCell(
             ": " +
             when (state) {
                 ActivityState.Done -> "done"
+                ActivityState.Partial -> "partly done"
                 ActivityState.Missed -> "missed"
                 ActivityState.Empty -> "no entry"
                 ActivityState.Unscheduled -> "not scheduled"

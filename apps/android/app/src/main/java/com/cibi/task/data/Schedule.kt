@@ -26,6 +26,8 @@ fun weeklyDaysMask(
 ): Int? =
     when {
         frequency == "weekly" -> dayBit(date)
+        // Older "weekdays" tasks open in the editor as weekly on Monday to Friday.
+        frequency == "weekdays" -> 0b11111
         frequency.startsWith(DAYS_PREFIX) ->
             frequency
                 .removePrefix(DAYS_PREFIX)

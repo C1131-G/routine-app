@@ -37,6 +37,7 @@ class TaskRepository(
         day: String,
         time: String?,
         frequency: String,
+        category: String,
     ) {
         val cleanTitle = title.trim().take(240)
         if (cleanTitle.isEmpty()) return
@@ -53,6 +54,7 @@ class TaskRepository(
                 dueTime = time,
                 frequency = frequency,
                 seriesId = if (frequency == "once") null else id,
+                category = category,
             ),
         )
         scheduleSync()
@@ -64,6 +66,7 @@ class TaskRepository(
         day: String,
         time: String?,
         frequency: String,
+        category: String,
     ) {
         val cleanTitle = title.trim().take(240)
         if (cleanTitle.isEmpty()) return
@@ -74,6 +77,7 @@ class TaskRepository(
                 dueTime = time,
                 frequency = frequency,
                 seriesId = if (frequency == "once") null else task.seriesId ?: task.id,
+                category = category,
                 updatedAt = now(),
                 pending = true,
                 conflict = false,
@@ -211,6 +215,12 @@ class TaskRepository(
             }.forEach { dao.upsert(it.copy(deletedAt = stamp, updatedAt = stamp, pending = true, conflict = false)) }
         scheduleSync()
     }
+
+    /** A day needs a review reminder only if it has tasks and hasn't been reviewed yet. */
+    suspend fun needsDailyReview(
+        ownerId: String,
+        day: String,
+    ): Boolean = dao.all(ownerId).any { it.deletedAt == null && it.plannedDate == day } && reviews.byDay(ownerId, day) == null
 
     suspend fun pendingCount(ownerId: String) = dao.pendingCount(ownerId) + reviews.pendingCount(ownerId)
 
