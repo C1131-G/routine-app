@@ -50,7 +50,7 @@ class UiMeasurementsTest {
         val args = InstrumentationRegistry.getArguments()
         assumeTrue("UI audit is manual only", args.getString("uiAudit") == "true")
         val profile = args.getString("uiAuditDevice") ?: "phone"
-        require(profile == "phone" || profile == "tablet")
+        require(profile in setOf("phone", "tablet", "compact", "large-text"))
 
         val context = ApplicationProvider.getApplicationContext<Context>()
         // Unified Test Platform copies this directory before uninstalling the app.
@@ -194,7 +194,7 @@ class UiMeasurementsTest {
 
             composeRule.onAllNodes(hasText("Settings") and hasClickAction()).onFirst().performClick()
             capture(output, "settings")
-            composeRule.onNodeWithText("Delete all Routine data").performClick()
+            composeRule.onNodeWithText("Delete all Routine data").performScrollTo().performClick()
             capture(output, "settings-delete")
 
             composeRule.runOnIdle { screen.value = "login" }
