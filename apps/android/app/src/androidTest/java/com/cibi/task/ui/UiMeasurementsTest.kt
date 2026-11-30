@@ -53,7 +53,9 @@ class UiMeasurementsTest {
         require(profile == "phone" || profile == "tablet")
 
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val output = File(requireNotNull(context.getExternalFilesDir(null)), "ui-audit/$profile")
+        // Unified Test Platform copies this directory before uninstalling the app.
+        val additionalOutput = requireNotNull(args.getString("additionalTestOutputDir"))
+        val output = File(additionalOutput, "ui-audit/$profile")
         check(output.mkdirs() || output.isDirectory)
         val owner = "ui-audit-owner"
         val today = LocalDate.now()

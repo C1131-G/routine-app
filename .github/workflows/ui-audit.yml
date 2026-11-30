@@ -44,7 +44,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ui-audit-${{ matrix.profile }}
-          path: ${{ runner.temp }}/ui-audit/
+          path: apps/android/app/build/outputs/connected_android_test_additional_output/
           if-no-files-found: warn
       - name: Upload instrumentation report
         if: always()

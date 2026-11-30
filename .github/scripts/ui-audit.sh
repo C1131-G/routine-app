@@ -13,6 +13,7 @@ status=0
   -Pandroid.testInstrumentationRunnerArguments.uiAudit=true \
   -Pandroid.testInstrumentationRunnerArguments.uiAuditDevice="$profile") || status=$?
 
-mkdir -p "$RUNNER_TEMP/ui-audit"
-adb pull "/sdcard/Android/data/com.cibi.task/files/ui-audit/$profile" "$RUNNER_TEMP/ui-audit/" || true
+if [[ "$status" -eq 0 ]]; then
+  find apps/android/app/build/outputs/connected_android_test_additional_output -name today.png -print -quit | grep -q .
+fi
 exit "$status"
