@@ -3,9 +3,11 @@ set -euo pipefail
 
 profile="$1"
 size="$2"
+font_scale="$3"
 
 adb shell wm size "$size"
 adb shell wm density 160
+adb shell settings put system font_scale "$font_scale"
 
 status=0
 (cd apps/android && ./gradlew :app:connectedDebugAndroidTest --no-daemon \
