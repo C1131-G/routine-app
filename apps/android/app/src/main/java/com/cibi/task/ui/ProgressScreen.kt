@@ -2,14 +2,15 @@
 
 package com.cibi.task.ui
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -111,13 +112,23 @@ fun ProgressScreen(
             Text("A clear view of what you showed up for.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(24.dp))
             Text("Streaks", style = MaterialTheme.typography.titleLarge)
-            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = selectedHabit == null, onClick = { selectedHabitId = null }, label = { Text("Daily reviews") })
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                FilterChip(
+                    selected = selectedHabit == null,
+                    onClick = { selectedHabitId = null },
+                    label = { Text("Daily reviews") },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                )
                 activeHabits.forEach { habit ->
                     FilterChip(
                         selected = selectedHabit?.id == habit.id,
                         onClick = { selectedHabitId = habit.id },
                         label = { Text(habit.title) },
+                        modifier = Modifier.heightIn(min = 48.dp),
                     )
                 }
             }

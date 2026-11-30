@@ -3,9 +3,9 @@
 package com.cibi.task.ui
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -330,9 +330,18 @@ private fun TaskEditor(
                 TextButton(onClick = { time = null }, modifier = Modifier.fillMaxWidth()) { Text("Clear time") }
             }
             Spacer(Modifier.height(16.dp))
-            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 frequencies.forEach { choice ->
-                    FilterChip(selected = frequency == choice, onClick = { frequency = choice }, label = { Text(choice) })
+                    FilterChip(
+                        selected = frequency == choice,
+                        onClick = { frequency = choice },
+                        label = { Text(choice) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    )
                 }
             }
         }

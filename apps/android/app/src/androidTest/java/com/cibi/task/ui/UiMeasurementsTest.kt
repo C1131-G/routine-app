@@ -156,6 +156,9 @@ class UiMeasurementsTest {
                 )
             }
 
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodes(hasText("Morning walk")).fetchSemanticsNodes().isNotEmpty()
+            }
             capture(output, "today")
             composeRule.onAllNodes(hasText("Edit") and hasClickAction()).onFirst().performClick()
             capture(output, "task-edit")
