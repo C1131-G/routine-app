@@ -175,6 +175,8 @@ class UiMeasurementsTest {
             capture(output, "habits-list")
             composeRule.onNodeWithText("Create a habit").performClick()
             capture(output, "habits-editor")
+            composeRule.onNodeWithText("Sun").performScrollTo()
+            capture(output, "habits-editor-days")
             composeRule.onNodeWithText("Cancel").performClick()
             composeRule.onAllNodes(hasText("Details") and hasClickAction()).onFirst().performClick()
             capture(output, "habits-detail")
