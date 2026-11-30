@@ -23,4 +23,6 @@ data class TaskEntity(
     val seriesId: String? = null,
     val incompleteReason: String? = null,
     val reviewNote: String? = null,
+    /** "work" or "personal"; older tasks without one count as personal. */
+    val category: String? = null,
 )

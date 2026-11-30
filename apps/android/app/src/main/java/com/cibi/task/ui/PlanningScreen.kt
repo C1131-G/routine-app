@@ -41,6 +41,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -48,7 +49,9 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.cibi.task.data.DailyReview
 import com.cibi.task.data.NOT_DONE_WITHOUT_REASON
+import com.cibi.task.data.ReviewSchedule
 import com.cibi.task.data.TaskEntity
+import com.cibi.task.data.categoryOrPersonal
 import com.cibi.task.data.dayBit
 import com.cibi.task.data.isMarkedNotDone
 import com.cibi.task.data.repeatLabel
@@ -58,10 +61,11 @@ import com.cibi.task.data.weeklyFrequency
 import com.cibi.task.data.writtenReason
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
-private val frequencies = listOf("once" to "Once", "daily" to "Daily", "weekdays" to "Weekdays", "weekly" to "Weekly")
+private val frequencies = listOf("once" to "Once", "daily" to "Daily", "weekly" to "Weekly")
 private val weekdayNames = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
 @Composable
@@ -69,8 +73,8 @@ fun PlanningScreen(
     taskFlow: Flow<List<TaskEntity>>,
     reviewFlow: Flow<List<DailyReview>>,
     message: String?,
-    onAddTask: (String, String, String?, String) -> Unit,
-    onEditTask: (TaskEntity, String, String, String?, String) -> Unit,
+    onAddTask: (String, String, String?, String, String) -> Unit,
+    onEditTask: (TaskEntity, String, String, String?, String, String) -> Unit,
     onReviewDetail: (TaskEntity, String, String) -> Unit,
     onCompleteReview: (String, String) -> Unit,
     onToggleTask: (TaskEntity) -> Unit,
@@ -91,6 +95,7 @@ fun PlanningScreen(
     var reviewNote by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf<TaskEntity?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
+    var filter by rememberSaveable { mutableStateOf("all") }
     // Sync runs on its own; it only needs a person for a real conflict, shown as a popup.
     var snoozedConflicts by remember { mutableStateOf(setOf<String>()) }
     val tasksFor: (LocalDate) -> List<TaskEntity> = { day ->
@@ -102,6 +107,9 @@ fun PlanningScreen(
     val reviewed = reviews.any { it.reviewDate == selected.toString() }
     val reviewReady = tasksReadyForReview(tasks)
     val markedCount = tasks.count { it.isDone || it.isMarkedNotDone }
+    // The review nudge waits for the chosen time (Settings > Reviews); earlier days are always open.
+    val reviewSchedule = ReviewSchedule.load(LocalContext.current)
+    val reviewTime = reviewSchedule.dailyOn && reviewSchedule.dailyOpen(selected, LocalDateTime.now())
 
     LaunchedEffect(reviewReady) {
         if (!reviewReady) reviewMode = false
@@ -181,18 +189,35 @@ fun PlanningScreen(
         }
 
         SectionHeader("Your plan")
+        if (tasks.isNotEmpty()) {
+            SegmentedControl(
+                options = listOf("All", "Work", "Personal"),
+                selectedIndex =
+                    when (filter) {
+                        "work" -> 1
+                        "personal" -> 2
+                        else -> 0
+                    },
+                onSelect = { filter = listOf("all", "work", "personal")[it] },
+            )
+            Spacer(Modifier.height(10.dp))
+        }
         // Moving to another day slides the list the way the date moved.
         AnimatedContent(
             targetState = selected,
             transitionSpec = { slideAlong(forward = targetState > initialState) },
             label = "planDay",
         ) { day ->
-            val dayTasks = tasksFor(day)
+            val dayTasks = tasksFor(day).filter { filter == "all" || it.categoryOrPersonal == filter }
             InsetGroup(Modifier.animateContentSize(Apple.settle())) {
                 if (dayTasks.isEmpty()) {
                     CellRow {
                         Text(
-                            "Nothing planned yet. Tap + to add the first thing you want to do.",
+                            if (filter == "all") {
+                                "Nothing planned yet. Tap + to add the first thing you want to do."
+                            } else {
+                                "Nothing in ${filter.replaceFirstChar { it.uppercase() }} for this day."
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             color = Apple.colors.secondaryLabel,
                         )
@@ -252,17 +277,21 @@ fun PlanningScreen(
                     if (reviewed) SectionFooter("Review saved", color = Apple.colors.green)
                 }
             }
-        } else if (selected <= today) {
-            Text(
-                if (tasks.isEmpty()) {
-                    "Add a task to start this day's review."
-                } else {
-                    "Mark every task done or not done to unlock the review ($markedCount/${tasks.size})."
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = Apple.colors.secondaryLabel,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
+        } else if (selected <= today && tasks.isNotEmpty() && reviewTime) {
+            InsetGroup {
+                CellRow {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Time to review your day", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Mark the ${tasks.size - markedCount} open " +
+                                (if (tasks.size - markedCount == 1) "task" else "tasks") +
+                                " done or not done to finish.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Apple.colors.secondaryLabel,
+                        )
+                    }
+                }
+            }
         }
         BottomBarSpacer()
     }
@@ -279,8 +308,9 @@ fun PlanningScreen(
                         initialTime = task.dueTime,
                         initialFrequency = task.frequency,
                         submitLabel = "Save changes",
-                        onSubmit = { title, day, time, frequency ->
-                            onEditTask(task, title, day, time, frequency)
+                        initialCategory = task.category,
+                        onSubmit = { title, day, time, frequency, category ->
+                            onEditTask(task, title, day, time, frequency, category)
                             editing = null
                         },
                     )
@@ -328,8 +358,9 @@ fun PlanningScreen(
                         initialTime = null,
                         initialFrequency = "once",
                         submitLabel = "Add to plan",
-                        onSubmit = { title, day, time, frequency ->
-                            onAddTask(title, day, time, frequency)
+                        initialCategory = filter.takeIf { it != "all" },
+                        onSubmit = { title, day, time, frequency, category ->
+                            onAddTask(title, day, time, frequency, category)
                             adding = false
                         },
                     )
@@ -381,6 +412,7 @@ private fun TaskRow(
                 )
                 val detail =
                     listOfNotNull(
+                        if (task.categoryOrPersonal == "work") "Work" else "Personal",
                         task.dueTime?.take(5),
                         repeatLabel(task.frequency, task.plannedDate?.let(LocalDate::parse) ?: LocalDate.now()),
                     ).joinToString(" · ")
@@ -390,10 +422,9 @@ private fun TaskRow(
             }
             // A labelled pill says exactly what it does; it goes away once the task is done.
             if (!task.isDone) {
-                OutcomePill(
-                    text = "Not done",
+                NotDoneButton(
                     selected = notDone,
-                    tint = Apple.colors.orange,
+                    description = "Mark not done",
                     onClick = {
                         if (notDone) {
                             onMarkNotDone(task, "", "")
@@ -402,7 +433,6 @@ private fun TaskRow(
                             noting = true
                         }
                     },
-                    modifier = Modifier.semantics { contentDescription = "Mark not done" },
                 )
             }
         }
@@ -477,18 +507,36 @@ private fun TaskEditor(
     initialTime: String?,
     initialFrequency: String,
     submitLabel: String,
-    onSubmit: (String, String, String?, String) -> Unit,
+    initialCategory: String?,
+    onSubmit: (String, String, String?, String, String) -> Unit,
 ) {
+    var category by remember(key) { mutableStateOf(if (initialCategory == "work") "work" else "personal") }
     var title by remember(key) { mutableStateOf(initialTitle) }
     var date by remember(key) { mutableStateOf(LocalDate.parse(initialDate)) }
     var time by remember(key) { mutableStateOf(initialTime?.let { LocalTime.parse(it.take(5)) }) }
-    var frequency by remember(key) { mutableStateOf(if (initialFrequency.startsWith("days:")) "weekly" else initialFrequency) }
+    var frequency by remember(key) {
+        mutableStateOf(
+            if (weeklyDaysMask(initialFrequency, LocalDate.parse(initialDate)) !=
+                null
+            ) {
+                "weekly"
+            } else {
+                initialFrequency
+            },
+        )
+    }
     var weekMask by remember(key) {
         mutableIntStateOf(weeklyDaysMask(initialFrequency, LocalDate.parse(initialDate)) ?: dayBit(LocalDate.parse(initialDate)))
     }
     val chosenFrequency = if (frequency == "weekly") weeklyFrequency(weekMask, date) else frequency
     Column {
         AppleTextField(title, { title = it.take(240) }, label = { Text("Task") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+        Spacer(Modifier.height(12.dp))
+        SegmentedControl(
+            options = listOf("Personal", "Work"),
+            selectedIndex = if (category == "work") 1 else 0,
+            onSelect = { category = if (it == 1) "work" else "personal" },
+        )
         Spacer(Modifier.height(8.dp))
         var optionsExpanded by remember(key) { mutableStateOf(initialTitle.isNotBlank()) }
         TextButton(onClick = { optionsExpanded = !optionsExpanded }) {
@@ -553,7 +601,7 @@ private fun TaskEditor(
         Spacer(Modifier.height(16.dp))
         PrimaryButton(
             onClick = {
-                onSubmit(title.trim(), date.toString(), time?.toString(), chosenFrequency)
+                onSubmit(title.trim(), date.toString(), time?.toString(), chosenFrequency, category)
                 title = ""
                 if (initialTitle.isBlank()) {
                     date = LocalDate.parse(initialDate)

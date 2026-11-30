@@ -371,10 +371,9 @@ private fun HabitListRow(
             }
         }
         if (canCheckIn && !done) {
-            OutcomePill(
-                text = if (quit) "Slipped" else "Not done",
+            NotDoneButton(
                 selected = notDone,
-                tint = Apple.colors.orange,
+                description = if (quit) "Mark slipped" else "Mark not done",
                 onClick = {
                     if (!notDone) onCheckIn(false, "")
                     noting = true

@@ -147,8 +147,8 @@ class UiMeasurementsTest {
                     weeklyReviewRepository = weekly,
                     onSignIn = { _, _ -> },
                     onUnlock = {},
-                    onAddTask = { _, _, _, _ -> },
-                    onEditTask = { _, _, _, _, _ -> },
+                    onAddTask = { _, _, _, _, _ -> },
+                    onEditTask = { _, _, _, _, _, _ -> },
                     onReviewDetail = { task, reason, note ->
                         runBlocking {
                             database.tasks().upsert(task.copy(incompleteReason = reason, reviewNote = note))

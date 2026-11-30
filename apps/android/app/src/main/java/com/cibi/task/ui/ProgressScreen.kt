@@ -2,10 +2,8 @@
 
 package com.cibi.task.ui
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,10 +12,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,11 +21,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -47,18 +41,16 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.cibi.task.data.DailyReview
 import com.cibi.task.data.HabitRepository
+import com.cibi.task.data.ReviewSchedule
 import com.cibi.task.data.TaskEntity
 import com.cibi.task.data.WeeklyReviewRepository
-import com.cibi.task.data.dailyStreak
 import com.cibi.task.data.habitProgress
 import com.cibi.task.data.isHabitScheduled
 import com.cibi.task.data.weekStart
@@ -67,6 +59,7 @@ import com.cibi.task.data.writtenReason
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 
@@ -100,23 +93,31 @@ fun ProgressScreen(
     var worked by rememberSaveable(selectedWeek, review?.id) { mutableStateOf(review?.worked.orEmpty()) }
     var adjust by rememberSaveable(selectedWeek, review?.id) { mutableStateOf(review?.adjust.orEmpty()) }
     var message by remember { mutableStateOf<String?>(null) }
-    val reviewStreak = dailyStreak(dailyReviews.map { LocalDate.parse(it.reviewDate) }.toSet(), today)
-    var selectedHabitId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedActivityDayText by rememberSaveable { mutableStateOf(today.toString()) }
     val selectedActivityDay = LocalDate.parse(selectedActivityDayText)
     val activeHabits = habitList.filter { it.archivedAt == null }
-    val selectedHabit = activeHabits.firstOrNull { it.id == selectedHabitId }
-    val activityState: (LocalDate) -> ActivityState = { date ->
-        if (selectedHabit == null) {
-            if (dailyReviews.any { it.reviewDate == date.toString() }) ActivityState.Done else ActivityState.Empty
-        } else {
-            val entry = checkins.firstOrNull { it.habitId == selectedHabit.id && it.checkinDate == date.toString() }
-            when {
-                entry?.succeeded == true -> ActivityState.Done
-                entry?.succeeded == false -> ActivityState.Missed
-                !isHabitScheduled(selectedHabit, date) -> ActivityState.Unscheduled
-                else -> ActivityState.Empty
-            }
+    // The calendar's own job: how each whole day went, across tasks and habits together.
+    // Single-habit streaks already live in "Habit streaks" and on each habit's page.
+    val summaryFor: (LocalDate) -> DaySummary = { date ->
+        val day = date.toString()
+        val dayTasks = tasks.filter { it.plannedDate == day }
+        val dueHabits = activeHabits.filter { isHabitScheduled(it, date) }
+        DaySummary(
+            tasksDone = dayTasks.count { it.isDone },
+            tasksTotal = dayTasks.size,
+            habitsDone = dueHabits.count { habit -> checkins.any { it.habitId == habit.id && it.checkinDate == day && it.succeeded } },
+            habitsTotal = dueHabits.size,
+            reviewed = dailyReviews.any { it.reviewDate == day },
+        )
+    }
+    val dayState: (LocalDate) -> ActivityState = { date ->
+        val summary = summaryFor(date)
+        when {
+            summary.total == 0 -> ActivityState.Unscheduled
+            summary.done == summary.total -> ActivityState.Done
+            summary.done > 0 -> ActivityState.Partial
+            date < today -> ActivityState.Missed
+            else -> ActivityState.Empty
         }
     }
     val inWeek: (String) -> Boolean = { date -> LocalDate.parse(date) in selectedWeek..end }
@@ -218,98 +219,87 @@ fun ProgressScreen(
             SectionFooter("Goals step up 1, 3, 5, 7, 14, 21, 30 and on. After a slip, the ladder starts small again.")
         }
 
-        SectionHeader("Calendar")
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        ) {
-            CalendarFilter(
-                title = "Daily reviews",
-                streak = reviewStreak.current,
-                selected = selectedHabit == null,
-                onClick = { selectedHabitId = null },
-            )
-            activeHabits.forEach { habit ->
-                CalendarFilter(
-                    title = habit.title,
-                    streak = habitProgress(habit, checkins, today).streak,
-                    selected = selectedHabit?.id == habit.id,
-                    onClick = { selectedHabitId = habit.id },
-                )
-            }
-        }
-        Spacer(Modifier.height(12.dp))
+        SectionHeader("Day by day")
         InsetGroup {
             Column(modifier = Modifier.padding(vertical = 8.dp)) {
                 ActivityCalendar(
                     today,
                     selectedActivityDay,
-                    activityState,
+                    dayState,
                     onSelect = { selectedActivityDayText = it.toString() },
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
+            val summary = summaryFor(selectedActivityDay)
             CellDivider()
             CellRow {
                 Text(
-                    selectedActivityDay.format(DateTimeFormatter.ofPattern("EEE, d MMM")),
-                    style = MaterialTheme.typography.bodyLarge,
+                    selectedActivityDay.format(DateTimeFormatter.ofPattern("EEEE, d MMM")),
+                    style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f),
                 )
                 Text(
-                    activityLabel(activityState(selectedActivityDay), selectedHabit != null),
+                    when (dayState(selectedActivityDay)) {
+                        ActivityState.Done -> "Complete"
+                        ActivityState.Partial -> "${summary.done} of ${summary.total}"
+                        ActivityState.Missed -> "Missed"
+                        ActivityState.Empty -> "Not started"
+                        ActivityState.Unscheduled -> "Nothing planned"
+                        ActivityState.Future -> "Upcoming"
+                    },
                     style = MaterialTheme.typography.bodyLarge,
                     color = Apple.colors.secondaryLabel,
                 )
             }
-            CellDivider()
-            if (selectedHabit == null) {
-                CellRow {
-                    Text("Review streak", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                    Text(
-                        "${reviewStreak.current} · best ${reviewStreak.best}",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = Apple.colors.secondaryLabel,
-                    )
-                }
-            } else {
-                ActionCell("Open ${selectedHabit.title}", { onOpenHabit(selectedHabit.id) })
+            if (summary.tasksTotal > 0) {
+                CellDivider()
+                SummaryCell("Tasks", "${summary.tasksDone} of ${summary.tasksTotal}", summary.tasksDone == summary.tasksTotal)
+            }
+            if (summary.habitsTotal > 0) {
+                CellDivider()
+                SummaryCell("Habits", "${summary.habitsDone} of ${summary.habitsTotal}", summary.habitsDone == summary.habitsTotal)
+            }
+            if (summary.total > 0) {
+                CellDivider()
+                SummaryCell("Daily review", if (summary.reviewed) "Saved" else "Not yet", summary.reviewed)
             }
         }
-        SectionFooter(
-            if (selectedHabit == null) {
-                "A day without a saved review breaks the streak. Today stays open until tomorrow."
-            } else {
-                "A missed or unrecorded scheduled day breaks the streak. Unscheduled days are skipped."
-            },
-        )
+        SectionFooter("Full days are orange and join into a run. Lighter days were partly done.")
 
-        SectionHeader("Weekly review", trailing = weekLabel)
-        InsetGroup {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                AppleTextField(
-                    worked,
-                    { worked = it.take(2000) },
-                    label = { Text("What worked this week?") },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 2,
-                )
-                AppleTextField(
-                    adjust,
-                    { adjust = it.take(2000) },
-                    label = { Text("What will you adjust next week?") },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 2,
-                )
-                PrimaryButton(
-                    onClick = {
-                        scope.launch {
-                            weeklyReviews.saveWeeklyReview(ownerId, selectedWeek.toString(), worked, adjust)
-                        }
-                    },
-                    enabled = worked.isNotBlank() || adjust.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text(if (review == null) "Save weekly review" else "Update weekly review") }
+        val reviewSchedule = ReviewSchedule.load(LocalContext.current)
+        val weeklyOpen =
+            selectedWeek < currentWeek ||
+                review != null ||
+                !reviewSchedule.weeklyOn ||
+                reviewSchedule.weeklyOpen(selectedWeek, LocalDateTime.now())
+        if (weeklyOpen) {
+            SectionHeader("Weekly review", trailing = weekLabel)
+            InsetGroup {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    AppleTextField(
+                        worked,
+                        { worked = it.take(2000) },
+                        label = { Text("What worked this week?") },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 2,
+                    )
+                    AppleTextField(
+                        adjust,
+                        { adjust = it.take(2000) },
+                        label = { Text("What will you adjust next week?") },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 2,
+                    )
+                    PrimaryButton(
+                        onClick = {
+                            scope.launch {
+                                weeklyReviews.saveWeeklyReview(ownerId, selectedWeek.toString(), worked, adjust)
+                            }
+                        },
+                        enabled = worked.isNotBlank() || adjust.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(if (review == null) "Save weekly review" else "Update weekly review") }
+                }
             }
         }
         if (message != null) SectionFooter(requireNotNull(message), color = Apple.colors.red)
@@ -356,59 +346,32 @@ fun ProgressScreen(
     }
 }
 
-/** A filter card for the calendar: what it shows, with that streak's flame. */
-@Composable
-private fun CalendarFilter(
-    title: String,
-    streak: Int,
-    selected: Boolean,
-    onClick: () -> Unit,
+/** Everything planned for one day, for the whole-day calendar. */
+private data class DaySummary(
+    val tasksDone: Int,
+    val tasksTotal: Int,
+    val habitsDone: Int,
+    val habitsTotal: Int,
+    val reviewed: Boolean,
 ) {
-    val haptics = LocalHapticFeedback.current
-    val background by animateColorAsState(
-        if (selected) MaterialTheme.colorScheme.primary else Apple.colors.cell,
-        Apple.settle(),
-        label = "filterFill",
-    )
-    val content by animateColorAsState(
-        if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
-        Apple.settle(),
-        label = "filterText",
-    )
-    Surface(
-        selected = selected,
-        onClick = {
-            if (!selected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-            onClick()
-        },
-        shape = RoundedCornerShape(18.dp),
-        color = background,
-        contentColor = content,
-        modifier = Modifier.heightIn(min = 56.dp).widthIn(min = 112.dp, max = 200.dp),
-    ) {
-        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Rounded.LocalFireDepartment,
-                    contentDescription = null,
-                    tint =
-                        if (selected) {
-                            Color.White
-                        } else if (streak > 0) {
-                            Apple.colors.orange
-                        } else {
-                            Apple.colors.tertiaryLabel
-                        },
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    " $streak",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-            Text(title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+    val done: Int get() = tasksDone + habitsDone
+    val total: Int get() = tasksTotal + habitsTotal
+}
+
+@Composable
+private fun SummaryCell(
+    label: String,
+    value: String,
+    complete: Boolean,
+) {
+    CellRow {
+        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Text(
+            value,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = if (complete) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (complete) Apple.colors.orange else Apple.colors.secondaryLabel,
+        )
     }
 }
 
@@ -480,18 +443,6 @@ private fun MiniBar(fraction: Float) {
         )
     }
 }
-
-private fun activityLabel(
-    state: ActivityState,
-    habitSelected: Boolean,
-): String =
-    when (state) {
-        ActivityState.Done -> if (habitSelected) "Completed" else "Reviewed"
-        ActivityState.Missed -> "Missed"
-        ActivityState.Empty -> "No entry"
-        ActivityState.Unscheduled -> "Not scheduled"
-        ActivityState.Future -> "Upcoming"
-    }
 
 @Composable
 private fun NoteCell(
