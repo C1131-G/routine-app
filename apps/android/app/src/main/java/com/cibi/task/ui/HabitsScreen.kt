@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -40,8 +41,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.cibi.task.data.HabitCheckin
 import com.cibi.task.data.HabitEntity
+import com.cibi.task.data.HabitReflection
 import com.cibi.task.data.HabitRepository
+import com.cibi.task.data.encodeHabitReflection
 import com.cibi.task.data.isHabitScheduled
+import com.cibi.task.data.reflection
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -146,9 +150,9 @@ fun HabitsScreen(
                         returnToProgress = false
                         selectedId = habit.id
                     },
-                    onCheckIn = { succeeded ->
+                    onCheckIn = { succeeded, note ->
                         scope.launch {
-                            repository.checkIn(habit, today.toString(), succeeded, "")
+                            repository.checkIn(habit, today.toString(), succeeded, note)
                             message = "Check-in saved"
                         }
                     },
@@ -168,7 +172,7 @@ fun HabitsScreen(
                             returnToProgress = false
                             selectedId = habit.id
                         },
-                        onCheckIn = {},
+                        onCheckIn = { _, _ -> },
                     )
                     HorizontalDivider()
                 }
@@ -206,10 +210,11 @@ private fun HabitListRow(
     checkins: List<HabitCheckin>,
     today: LocalDate,
     onOpen: () -> Unit,
-    onCheckIn: (Boolean) -> Unit,
+    onCheckIn: (Boolean, String) -> Unit,
 ) {
     val scheduled = isHabitScheduled(habit, today)
     val todayEntry = checkins.firstOrNull { it.habitId == habit.id && it.checkinDate == today.toString() }
+    var quickOutcome by remember(habit.id) { mutableStateOf<Boolean?>(null) }
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
@@ -242,14 +247,26 @@ private fun HabitListRow(
         if (habit.archivedAt == null && scheduled) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 androidx.compose.material3.FilledTonalButton(
-                    onClick = { onCheckIn(true) },
+                    onClick = { quickOutcome = true },
                     enabled = todayEntry?.succeeded != true,
                 ) { Text(if (habit.kind == "quit") "Stayed away" else "Done") }
-                TextButton(onClick = { onCheckIn(false) }, enabled = todayEntry?.succeeded != false) {
+                TextButton(onClick = { quickOutcome = false }, enabled = todayEntry?.succeeded != false) {
                     Text(if (habit.kind == "quit") "Slipped" else "Missed")
                 }
             }
         }
+    }
+    quickOutcome?.let { succeeded ->
+        HabitCheckinDialog(
+            habit = habit,
+            succeeded = succeeded,
+            existing = todayEntry,
+            onDismiss = { quickOutcome = null },
+            onSave = { note ->
+                onCheckIn(succeeded, note)
+                quickOutcome = null
+            },
+        )
     }
 }
 
@@ -272,7 +289,10 @@ private fun HabitDetail(
     val entry = checkins.firstOrNull { it.checkinDate == day.toString() }
     val scheduled = isHabitScheduled(habit, day)
     var outcome by remember(habit.id, day, entry?.updatedAt) { mutableStateOf(entry?.succeeded) }
-    var note by remember(habit.id, day, entry?.updatedAt) { mutableStateOf(entry?.note.orEmpty()) }
+    val savedReflection = remember(habit.id, day, entry?.updatedAt) { entry?.reflection() ?: HabitReflection() }
+    var achievement by remember(habit.id, day, entry?.updatedAt) { mutableStateOf(savedReflection.achievement) }
+    var obstacle by remember(habit.id, day, entry?.updatedAt) { mutableStateOf(savedReflection.obstacle) }
+    var nextTime by remember(habit.id, day, entry?.updatedAt) { mutableStateOf(savedReflection.nextTime) }
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Column(modifier = Modifier.padding(horizontal = 12.dp)) {
             Spacer(Modifier.height(16.dp))
@@ -353,17 +373,23 @@ private fun HabitDetail(
                     )
                 }
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    note,
-                    { note = it.take(1000) },
-                    label = { Text("What helped or got in the way? (optional)") },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 2,
+                HabitReflectionFields(
+                    succeeded = outcome,
+                    achievement = achievement,
+                    onAchievementChange = { achievement = it },
+                    obstacle = obstacle,
+                    onObstacleChange = { obstacle = it },
+                    nextTime = nextTime,
+                    onNextTimeChange = { nextTime = it },
                 )
                 Spacer(Modifier.height(8.dp))
                 Button(
-                    onClick = { outcome?.let { onCheckIn(day.toString(), it, note) } },
-                    enabled = outcome != null,
+                    onClick = {
+                        outcome?.let {
+                            onCheckIn(day.toString(), it, encodeHabitReflection(it, HabitReflection(achievement, obstacle, nextTime)))
+                        }
+                    },
+                    enabled = outcome != null && (outcome != false || obstacle.isNotBlank()),
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text(if (entry == null) "Save check-in" else "Update check-in") }
                 if (entry?.pending == true) Text("Saved on phone", style = MaterialTheme.typography.labelSmall)
@@ -377,6 +403,91 @@ private fun HabitDetail(
             }
             Spacer(Modifier.height(24.dp))
         }
+    }
+}
+
+@Composable
+private fun HabitCheckinDialog(
+    habit: HabitEntity,
+    succeeded: Boolean,
+    existing: HabitCheckin?,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit,
+) {
+    val saved =
+        remember(habit.id, succeeded, existing?.updatedAt) {
+            existing?.takeIf { it.succeeded == succeeded }?.reflection() ?: HabitReflection()
+        }
+    var achievement by remember(habit.id, succeeded, existing?.updatedAt) { mutableStateOf(saved.achievement) }
+    var obstacle by remember(habit.id, succeeded, existing?.updatedAt) { mutableStateOf(saved.obstacle) }
+    var nextTime by remember(habit.id, succeeded, existing?.updatedAt) { mutableStateOf(saved.nextTime) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (succeeded) "Habit done" else "Habit not done") },
+        text = {
+            Column(modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                Text(habit.title)
+                Spacer(Modifier.height(8.dp))
+                HabitReflectionFields(
+                    succeeded = succeeded,
+                    achievement = achievement,
+                    onAchievementChange = { achievement = it },
+                    obstacle = obstacle,
+                    onObstacleChange = { obstacle = it },
+                    nextTime = nextTime,
+                    onNextTimeChange = { nextTime = it },
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSave(encodeHabitReflection(succeeded, HabitReflection(achievement, obstacle, nextTime))) },
+                enabled = succeeded || obstacle.isNotBlank(),
+            ) {
+                Text("Save check-in")
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+@Composable
+private fun HabitReflectionFields(
+    succeeded: Boolean?,
+    achievement: String,
+    onAchievementChange: (String) -> Unit,
+    obstacle: String,
+    onObstacleChange: (String) -> Unit,
+    nextTime: String,
+    onNextTimeChange: (String) -> Unit,
+) {
+    when (succeeded) {
+        true ->
+            OutlinedTextField(
+                achievement,
+                { onAchievementChange(it.take(1000)) },
+                label = { Text("How did you achieve it? (optional)") },
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 2,
+            )
+        false -> {
+            OutlinedTextField(
+                obstacle,
+                { onObstacleChange(it.take(400)) },
+                label = { Text("What cue or obstacle got in the way?") },
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 2,
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                nextTime,
+                { onNextTimeChange(it.take(400)) },
+                label = { Text("What will help next time? (optional)") },
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 2,
+            )
+        }
+        null -> Text("Choose the outcome to add a note.", color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
