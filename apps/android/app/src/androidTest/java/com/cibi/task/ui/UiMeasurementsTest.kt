@@ -233,6 +233,7 @@ class UiMeasurementsTest {
         val nodes = JSONArray()
         composeRule.onAllNodes(hasClickAction()).fetchSemanticsNodes().forEach { node ->
             val bounds = node.boundsInWindow
+            val touchBounds = node.touchBoundsInRoot
             val label = node.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text }
             val description = node.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString(" ")
             nodes.put(
@@ -245,13 +246,22 @@ class UiMeasurementsTest {
                     .put("enabled", node.config.getOrNull(SemanticsProperties.Disabled) == null)
                     .put("boundsPx", rect(bounds.left, bounds.top, bounds.right, bounds.bottom))
                     .put("boundsDp", rect(bounds.left / density, bounds.top / density, bounds.right / density, bounds.bottom / density)),
+                    .put(
+                        "touchBoundsDp",
+                        rect(
+                            touchBounds.left / density,
+                            touchBounds.top / density,
+                            touchBounds.right / density,
+                            touchBounds.bottom / density,
+                        ),
+                    ),
             )
         }
         val report =
             JSONObject()
                 .put("screen", name)
                 .put("density", density)
-                .put("coordinateSpace", "boundsInWindow; pixels and dp relative to each Compose window")
+                .put("coordinateSpace", "boundsInWindow in window coordinates; touchBoundsInRoot in Compose root coordinates")
                 .put("clickableNodes", nodes)
         File(output, "$name.json").writeText(report.toString(2))
     }
