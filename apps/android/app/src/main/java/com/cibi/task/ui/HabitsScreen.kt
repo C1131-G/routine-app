@@ -3,6 +3,10 @@
 package com.cibi.task.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,6 +50,7 @@ import com.cibi.task.data.HabitEntity
 import com.cibi.task.data.HabitReflection
 import com.cibi.task.data.HabitRepository
 import com.cibi.task.data.encodeHabitReflection
+import com.cibi.task.data.habitProgress
 import com.cibi.task.data.isHabitScheduled
 import com.cibi.task.data.reflection
 import kotlinx.coroutines.launch
@@ -89,98 +95,97 @@ fun HabitsScreen(
         }
     }
 
-    if (selected != null) {
-        HabitDetail(
-            habit = selected,
-            checkins = checkins.filter { it.habitId == selected.id },
-            today = today,
-            message = message,
-            onBack = leaveDetail,
-            backLabel = if (returnToProgress) "Progress" else "Habits",
-            onEdit = { editing = selected },
-            onArchive = {
-                scope.launch {
-                    repository.setArchived(selected, selected.archivedAt == null)
-                    message = if (selected.archivedAt == null) "Habit archived" else "Habit restored"
-                }
-            },
-            onCheckIn = { day, succeeded, note ->
-                scope.launch {
-                    repository.checkIn(selected, day, succeeded, note)
-                    message = "Check-in saved"
-                }
-            },
-            onResolve = { entry, keepLocal ->
-                scope.launch {
-                    try {
-                        repository.resolveCheckinConflict(entry, keepLocal)
-                        message = null
-                    } catch (_: Exception) {
-                        message = "Connect to resolve this check-in."
+    // List and detail move like an iOS navigation stack: push in from the trailing edge, pop back.
+    AnimatedContent(
+        targetState = selected?.id,
+        transitionSpec = { push(forward = targetState != null) },
+        label = "habitStack",
+    ) { shownId ->
+        val shown = habits.firstOrNull { it.id == shownId }
+        if (shown != null) {
+            HabitDetail(
+                habit = shown,
+                checkins = checkins.filter { it.habitId == shown.id },
+                today = today,
+                message = message,
+                onBack = leaveDetail,
+                backLabel = if (returnToProgress) "Progress" else "Habits",
+                onEdit = { editing = shown },
+                onDelete = {
+                    scope.launch {
+                        try {
+                            repository.delete(shown)
+                            leaveDetail()
+                            message = "Habit deleted"
+                        } catch (_: Exception) {
+                            message = "Connect to the internet to delete this habit."
+                        }
+                    }
+                },
+                onArchive = {
+                    scope.launch {
+                        repository.setArchived(shown, shown.archivedAt == null)
+                        message = if (shown.archivedAt == null) "Habit archived" else "Habit restored"
+                    }
+                },
+                onCheckIn = { day, succeeded, note ->
+                    scope.launch {
+                        repository.checkIn(shown, day, succeeded, note)
+                        message = "Check-in saved"
+                    }
+                },
+                onResolve = { entry, keepLocal ->
+                    scope.launch {
+                        try {
+                            repository.resolveCheckinConflict(entry, keepLocal)
+                            message = null
+                        } catch (_: Exception) {
+                            message = "Connect to resolve this check-in."
+                        }
+                    }
+                },
+                onResolveHabit = { keepLocal ->
+                    scope.launch {
+                        try {
+                            repository.resolveHabitConflict(shown, keepLocal)
+                            message = null
+                        } catch (_: Exception) {
+                            message = "Connect to resolve this habit."
+                        }
+                    }
+                },
+            )
+        } else {
+            Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Apple.gutter)) {
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Spacer(Modifier.weight(1f))
+                    IconButton(onClick = { creating = true }) {
+                        Icon(Icons.Rounded.Add, contentDescription = "Create a habit", tint = MaterialTheme.colorScheme.primary)
                     }
                 }
-            },
-            onResolveHabit = { keepLocal ->
-                scope.launch {
-                    try {
-                        repository.resolveHabitConflict(selected, keepLocal)
-                        message = null
-                    } catch (_: Exception) {
-                        message = "Connect to resolve this habit."
-                    }
-                }
-            },
-        )
-    } else {
-        Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Apple.gutter)) {
-            Spacer(Modifier.height(28.dp))
-            LargeTitle("Habits", "Show up for what you want to build or leave behind.")
-            Spacer(Modifier.height(16.dp))
-            PrimaryButton(onClick = { creating = true }, modifier = Modifier.fillMaxWidth()) { Text("Create a habit") }
-            if (message != null) {
-                Text(
-                    requireNotNull(message),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Apple.colors.green,
-                    modifier = Modifier.padding(start = 16.dp, top = 8.dp),
-                )
-            }
-            val active = habits.filter { it.archivedAt == null }
-            SectionHeader("Active")
-            InsetGroup {
-                if (active.isEmpty()) {
-                    CellRow {
-                        Text(
-                            "No active habits yet. Start with one small action.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Apple.colors.secondaryLabel,
-                        )
-                    }
-                }
-                active.forEachIndexed { index, habit ->
-                    if (index > 0) CellDivider()
-                    HabitListRow(
-                        habit,
-                        checkins,
-                        today,
-                        onOpen = {
-                            returnToProgress = false
-                            selectedId = habit.id
-                        },
-                        onCheckIn = { succeeded, note ->
-                            scope.launch {
-                                repository.checkIn(habit, today.toString(), succeeded, note)
-                                message = "Check-in saved"
-                            }
-                        },
+                LargeTitle("Habits", "Show up for what you want to build or leave behind.")
+                if (message != null) {
+                    Text(
+                        requireNotNull(message),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Apple.colors.green,
+                        modifier = Modifier.padding(start = 16.dp, top = 8.dp),
                     )
                 }
-            }
-            val archived = habits.filter { it.archivedAt != null }
-            if (archived.isNotEmpty()) {
-                SectionHeader("Archived")
+                val active = habits.filter { it.archivedAt == null }
+                SectionHeader("Active")
                 InsetGroup {
-                    archived.forEachIndexed { index, habit ->
+                    if (active.isEmpty()) {
+                        CellRow {
+                            Text(
+                                "No active habits yet. Tap + to start with one small action.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Apple.colors.secondaryLabel,
+                            )
+                        }
+                    }
+                    active.forEachIndexed { index, habit ->
                         if (index > 0) CellDivider()
                         HabitListRow(
                             habit,
@@ -190,12 +195,36 @@ fun HabitsScreen(
                                 returnToProgress = false
                                 selectedId = habit.id
                             },
-                            onCheckIn = { _, _ -> },
+                            onCheckIn = { succeeded, note ->
+                                scope.launch {
+                                    repository.checkIn(habit, today.toString(), succeeded, note)
+                                    message = "Check-in saved"
+                                }
+                            },
                         )
                     }
                 }
+                val archived = habits.filter { it.archivedAt != null }
+                if (archived.isNotEmpty()) {
+                    SectionHeader("Archived")
+                    InsetGroup {
+                        archived.forEachIndexed { index, habit ->
+                            if (index > 0) CellDivider()
+                            HabitListRow(
+                                habit,
+                                checkins,
+                                today,
+                                onOpen = {
+                                    returnToProgress = false
+                                    selectedId = habit.id
+                                },
+                                onCheckIn = { _, _ -> },
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(32.dp))
             }
-            Spacer(Modifier.height(32.dp))
         }
     }
 
@@ -234,6 +263,7 @@ private fun HabitListRow(
     val todayEntry = checkins.firstOrNull { it.habitId == habit.id && it.checkinDate == today.toString() }
     var quickOutcome by remember(habit.id) { mutableStateOf<Boolean?>(null) }
     val quit = habit.kind == "quit"
+    val progress = remember(habit, checkins, today) { habitProgress(habit, checkins, today) }
     val (status, statusColor) =
         when {
             habit.archivedAt != null -> "Archived" to Apple.colors.secondaryLabel
@@ -251,7 +281,25 @@ private fun HabitListRow(
                     style = MaterialTheme.typography.bodySmall,
                     color = Apple.colors.secondaryLabel,
                 )
-                Text(status, style = MaterialTheme.typography.labelMedium, color = statusColor, modifier = Modifier.padding(top = 2.dp))
+                // The status cross-fades when a check-in lands, so the change is noticed but calm.
+                AnimatedContent(
+                    targetState = status to statusColor,
+                    transitionSpec = { fadeIn(Apple.settle()).togetherWith(fadeOut(Apple.settle())) },
+                    label = "habitStatus",
+                ) { (text, color) ->
+                    Text(text, style = MaterialTheme.typography.labelMedium, color = color, modifier = Modifier.padding(top = 2.dp))
+                }
+                if (habit.archivedAt == null) {
+                    Text(
+                        if (progress.streak > 0) {
+                            "${progress.streak}-day streak · next goal ${progress.next}"
+                        } else {
+                            "First goal: ${progress.next} day"
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (progress.streak > 0) Apple.colors.orange else Apple.colors.secondaryLabel,
+                    )
+                }
             }
             TextButton(onClick = onOpen, contentPadding = PaddingValues(start = 12.dp, end = 4.dp)) {
                 Text("Details", fontWeight = FontWeight.Normal)
@@ -269,8 +317,9 @@ private fun HabitListRow(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
             ) {
+                // Done saves in one tap; a miss asks what got in the way.
                 TintedButton(
-                    onClick = { quickOutcome = true },
+                    onClick = { onCheckIn(true, "") },
                     enabled = todayEntry?.succeeded != true,
                     tint = Apple.colors.green,
                 ) { Text(if (quit) "Stayed away" else "Done") }
@@ -303,6 +352,7 @@ private fun HabitDetail(
     onBack: () -> Unit,
     backLabel: String,
     onEdit: () -> Unit,
+    onDelete: () -> Unit,
     onArchive: () -> Unit,
     onCheckIn: (String, Boolean, String) -> Unit,
     onResolve: (HabitCheckin, Boolean) -> Unit,
@@ -318,6 +368,8 @@ private fun HabitDetail(
     var obstacle by remember(habit.id, day, entry?.updatedAt) { mutableStateOf(savedReflection.obstacle) }
     var nextTime by remember(habit.id, day, entry?.updatedAt) { mutableStateOf(savedReflection.nextTime) }
     val quit = habit.kind == "quit"
+    var confirmDelete by remember(habit.id) { mutableStateOf(false) }
+    val progress = remember(habit, checkins, today) { habitProgress(habit, checkins, today) }
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Apple.gutter)) {
         Spacer(Modifier.height(12.dp))
         // Navigation bar: back on the leading edge, actions on the trailing edge.
@@ -334,6 +386,8 @@ private fun HabitDetail(
             TextButton(onClick = onEdit) { Text("Edit habit", fontWeight = FontWeight.Normal) }
         }
         LargeTitle(habit.title, if (quit) "A habit to leave" else "A habit to build")
+        Spacer(Modifier.height(16.dp))
+        HabitStreakCard(progress, quit)
 
         SectionHeader("About")
         InsetGroup {
@@ -343,7 +397,9 @@ private fun HabitDetail(
             }
             DetailCell("Scheduled", scheduleLabel(habit.daysMask))
             CellDivider()
-            ActionCell(if (habit.archivedAt == null) "Archive" else "Restore", onArchive, destructive = habit.archivedAt == null)
+            ActionCell(if (habit.archivedAt == null) "Archive" else "Restore", onArchive)
+            CellDivider()
+            ActionCell("Delete habit", { confirmDelete = true }, destructive = true)
         }
         if (habit.conflict) {
             SectionFooter("Habit needs sync review", color = Apple.colors.red)
@@ -354,7 +410,7 @@ private fun HabitDetail(
         }
         if (message != null) SectionFooter(message, color = Apple.colors.green)
 
-        SectionHeader("Last four weeks")
+        SectionHeader("Calendar")
         InsetGroup {
             Column(modifier = Modifier.padding(vertical = 8.dp)) {
                 ActivityCalendar(
@@ -447,6 +503,25 @@ private fun HabitDetail(
             }
         }
         Spacer(Modifier.height(32.dp))
+    }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Delete this habit?", style = MaterialTheme.typography.titleMedium) },
+            text = {
+                Text(
+                    "This removes \"${habit.title}\" and all of its check-ins from this phone and the cloud. You can't undo this.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDelete = false
+                    onDelete()
+                }) { Text("Delete", color = Apple.colors.red) }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel", fontWeight = FontWeight.Normal) } },
+        )
     }
 }
 

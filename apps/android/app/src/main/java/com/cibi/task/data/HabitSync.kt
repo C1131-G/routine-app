@@ -70,6 +70,15 @@ class HabitSync(
                 }
         }
 
+    /** Deletes the habit and its check-ins from the cloud first, then from this phone. */
+    suspend fun deleteHabit(habit: HabitEntity) =
+        mutex.withLock {
+            supabase.from("habit_checkins").delete { filter { eq("habit_id", habit.id) } }
+            supabase.from("habits").delete { filter { eq("id", habit.id) } }
+            checkins.deleteForHabit(habit.id)
+            habits.delete(habit.id)
+        }
+
     suspend fun resolveHabitConflict(
         habit: HabitEntity,
         keepLocal: Boolean,

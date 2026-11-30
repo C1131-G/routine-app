@@ -5,7 +5,9 @@ import android.graphics.Bitmap
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onFirst
@@ -165,14 +167,24 @@ class UiMeasurementsTest {
             composeRule.waitUntil(10_000) {
                 composeRule.onAllNodes(hasText("Morning walk")).fetchSemanticsNodes().isNotEmpty()
             }
-            composeRule.onAllNodes(hasText("Edit") and hasClickAction()).onFirst().performClick()
+            composeRule.onAllNodes(hasText("Morning walk") and hasClickAction()).onFirst().performClick()
             capture(output, "task-edit")
-            composeRule.onNodeWithText("weekly").performScrollTo()
+            composeRule.onNodeWithText("Weekly").performScrollTo()
             capture(output, "task-edit-options")
             composeRule.onNodeWithText("Close").performClick()
             capture(output, "today")
             composeRule.onNodeWithText("Review this day").assertDoesNotExist()
-            composeRule.onNodeWithText("Mark not done").performScrollTo().performClick()
+            // Not done is one tap on the cross; a reason is optional afterwards.
+            composeRule
+                .onNode(
+                    hasContentDescription("Mark not done") and
+                        hasAnySibling(hasText("Plan tomorrow's most important work and review the notes")),
+                ).performScrollTo()
+                .performClick()
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodes(hasText("Add reason")).fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithText("Add reason").performScrollTo().performClick()
             capture(output, "mark-not-done")
             composeRule.onNodeWithText("Why wasn't this done?").performTextInput("Ran out of time")
             composeRule.onNodeWithText("Save").performClick()
@@ -189,12 +201,10 @@ class UiMeasurementsTest {
             composeRule.onAllNodes(hasText("Habits") and hasClickAction()).onFirst().performClick()
             capture(output, "habits-list")
             composeRule.onNodeWithText("Stayed away").performScrollTo().performClick()
-            capture(output, "habit-done-note")
-            composeRule.onNodeWithText("Cancel").performClick()
             composeRule.onNodeWithText("Missed").performScrollTo().performClick()
             capture(output, "habit-missed-reflection")
             composeRule.onNodeWithText("Cancel").performClick()
-            composeRule.onNodeWithText("Create a habit").performClick()
+            composeRule.onNodeWithContentDescription("Create a habit").performClick()
             capture(output, "habits-editor")
             composeRule.onNodeWithText("Sun").performScrollTo()
             capture(output, "habits-editor-days")

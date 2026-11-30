@@ -137,6 +137,7 @@ class MainActivity : FragmentActivity() {
                 onCompleteReview = ::completeReview,
                 onToggleTask = ::toggleTask,
                 onResolveConflict = ::resolveConflict,
+                onDeleteTask = ::deleteTask,
                 onSync = { app.tasks.scheduleSync() },
                 onSignOut = ::signOut,
                 onExport = { exportResult.launch("routine-${LocalDate.now()}.json") },
@@ -219,6 +220,10 @@ class MainActivity : FragmentActivity() {
         frequency: String,
     ) {
         lifecycleScope.launch { app.tasks.updateTask(task, title, day, time, frequency) }
+    }
+
+    private fun deleteTask(task: TaskEntity) {
+        lifecycleScope.launch { app.tasks.delete(task) }
     }
 
     private fun reviewDetail(
