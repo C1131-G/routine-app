@@ -245,7 +245,7 @@ class UiMeasurementsTest {
                     .put("role", node.config.getOrNull(SemanticsProperties.Role)?.toString() ?: "")
                     .put("enabled", node.config.getOrNull(SemanticsProperties.Disabled) == null)
                     .put("boundsPx", rect(bounds.left, bounds.top, bounds.right, bounds.bottom))
-                    .put("boundsDp", rect(bounds.left / density, bounds.top / density, bounds.right / density, bounds.bottom / density)),
+                    .put("boundsDp", rect(bounds.left / density, bounds.top / density, bounds.right / density, bounds.bottom / density))
                     .put(
                         "touchBoundsDp",
                         rect(
