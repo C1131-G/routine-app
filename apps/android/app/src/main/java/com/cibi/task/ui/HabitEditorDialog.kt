@@ -41,7 +41,10 @@ fun HabitEditorDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (habit == null) "Create a habit" else "Edit habit") },
         text = {
-            Column(modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+            Column(
+                modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 OutlinedTextField(
                     title,
                     { title = it.take(120) },

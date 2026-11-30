@@ -2,6 +2,7 @@
 
 package com.cibi.task.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -157,7 +158,7 @@ private fun SettingsScreen(
         Text("Your space, your records.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (message != null) Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Card(modifier = Modifier.fillMaxWidth().padding(top = 24.dp)) {
-            Column(modifier = Modifier.padding(20.dp)) {
+            Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Your data", style = MaterialTheme.typography.titleLarge)
                 Text("Plans, habits, and reviews are saved on this phone and synced when connected.")
                 TextButton(onClick = onSync, enabled = !busy) { Text("Sync now") }
@@ -169,7 +170,7 @@ private fun SettingsScreen(
             }
         }
         Card(modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
-            Column(modifier = Modifier.padding(20.dp)) {
+            Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Account", style = MaterialTheme.typography.titleLarge)
                 TextButton(onClick = onSignOut, enabled = !busy) { Text("Sign out") }
                 OutlinedButton(onClick = { confirmDelete = true }, enabled = !busy) { Text("Delete all Routine data") }
