@@ -180,10 +180,10 @@ class UiMeasurementsTest {
             capture(output, "habits-detail")
             composeRule.onNodeWithText("Update check-in").performScrollTo()
             capture(output, "habits-checkin")
-            composeRule.onNodeWithText("Edit habit").performClick()
+            composeRule.onNodeWithText("Edit habit").performScrollTo().performClick()
             capture(output, "habits-edit")
             composeRule.onNodeWithText("Cancel").performClick()
-            composeRule.onNodeWithText("← Habits").performClick()
+            composeRule.onNodeWithText("← Habits").performScrollTo().performClick()
 
             composeRule.onAllNodes(hasText("Progress") and hasClickAction()).onFirst().performClick()
             capture(output, "progress")
