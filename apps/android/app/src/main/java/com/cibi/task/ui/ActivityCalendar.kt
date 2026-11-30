@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -55,7 +56,7 @@ enum class ActivityState {
 private val weekdayInitials = listOf("M", "T", "W", "T", "F", "S", "S")
 
 /**
- * A month calendar in the style of the iOS Fitness app. Done days are green circles,
+ * A month calendar in the style of a streak calendar. Done days are orange circles,
  * and consecutive done days in a week join into one bar so streaks read at a glance.
  */
 @Composable
@@ -195,7 +196,7 @@ private fun DayCell(
     val primary = MaterialTheme.colorScheme.primary
     val circle =
         when (state) {
-            ActivityState.Done -> apple.green
+            ActivityState.Done -> apple.orange
             ActivityState.Missed -> apple.red.copy(alpha = 0.16f)
             else -> Color.Transparent
         }
@@ -231,8 +232,8 @@ private fun DayCell(
     ) {
         // Streak bar behind the circle, reaching into the neighbouring cells.
         Row(modifier = Modifier.fillMaxWidth().height(36.dp)) {
-            Box(Modifier.weight(1f).height(36.dp).background(if (joinStart) apple.green else Color.Transparent))
-            Box(Modifier.weight(1f).height(36.dp).background(if (joinEnd) apple.green else Color.Transparent))
+            Box(Modifier.weight(1f).height(36.dp).background(if (joinStart) apple.orange else Color.Transparent))
+            Box(Modifier.weight(1f).height(36.dp).background(if (joinEnd) apple.orange else Color.Transparent))
         }
         Box(
             contentAlignment = Alignment.Center,
@@ -241,7 +242,7 @@ private fun DayCell(
                     .size(40.dp)
                     .then(
                         if (isSelected) {
-                            // On a green streak bar the accent ring would vanish, so it switches to the label color.
+                            // On an orange streak bar the accent ring would vanish, so it switches to the label color.
                             Modifier.border(
                                 2.dp,
                                 if (state ==
@@ -260,12 +261,17 @@ private fun DayCell(
                     .clip(CircleShape)
                     .background(circle),
         ) {
-            Text(
-                date.dayOfMonth.toString(),
-                style = MaterialTheme.typography.labelLarge,
-                color = number,
-                fontWeight = if (isToday || isSelected || state == ActivityState.Done) FontWeight.SemiBold else FontWeight.Normal,
-            )
+            // Today, once done, carries the flame, as in a streak calendar.
+            if (isToday && state == ActivityState.Done) {
+                Icon(Icons.Rounded.LocalFireDepartment, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+            } else {
+                Text(
+                    date.dayOfMonth.toString(),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = number,
+                    fontWeight = if (isToday || isSelected || state == ActivityState.Done) FontWeight.SemiBold else FontWeight.Normal,
+                )
+            }
         }
     }
 }

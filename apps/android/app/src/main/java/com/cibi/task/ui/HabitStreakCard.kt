@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -72,6 +75,12 @@ fun HabitStreakCard(
                             contentDescription = "${progress.streak} ${if (quit) "days free" else "day streak"}"
                         },
                 ) {
+                    Icon(
+                        Icons.Rounded.LocalFireDepartment,
+                        contentDescription = null,
+                        tint = streakColor,
+                        modifier = Modifier.size(44.dp).padding(bottom = 4.dp),
+                    )
                     AnimatedCount(
                         value = progress.streak,
                         style = TextStyle(fontSize = 44.sp, lineHeight = 46.sp),
@@ -131,7 +140,7 @@ private fun MilestoneBar(progress: HabitProgress) {
     }
 }
 
-/** Six steps of the ladder around the next goal: reached ones green, the next one outlined. */
+/** Six steps of the ladder around the next goal: reached ones orange, the next one outlined. */
 @Composable
 private fun MilestoneLadder(progress: HabitProgress) {
     val ladder = (habitMilestones + progress.next).distinct().sorted()
@@ -144,7 +153,7 @@ private fun MilestoneLadder(progress: HabitProgress) {
             val isNext = goal == progress.next
             val circleColor by animateColorAsState(
                 if (reached) {
-                    Apple.colors.green
+                    Apple.colors.orange
                 } else if (isNext) {
                     Color.Transparent
                 } else {

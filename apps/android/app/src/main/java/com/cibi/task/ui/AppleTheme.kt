@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -119,8 +118,8 @@ object Apple {
 
     /** Page gutter shared by every screen so content edges line up. */
     val gutter = 20.dp
-    val cellShape = RoundedCornerShape(12.dp)
-    val controlShape = RoundedCornerShape(10.dp)
+    val cellShape = RoundedCornerShape(22.dp)
+    val controlShape = RoundedCornerShape(14.dp)
 
     /** Critically damped: settles without overshoot, the iOS default for UI state. */
     fun <T> settle() = spring<T>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
@@ -347,17 +346,20 @@ fun PrimaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    color: Color = MaterialTheme.colorScheme.primary,
     content: @Composable RowScope.() -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.heightIn(min = 50.dp).scale(pressScale(interaction)),
-        shape = Apple.cellShape,
+        modifier = modifier.heightIn(min = 52.dp).scale(pressScale(interaction)),
+        shape = CircleShape,
         interactionSource = interaction,
         colors =
             ButtonDefaults.buttonColors(
+                containerColor = color,
+                contentColor = Color.White,
                 disabledContainerColor = Apple.colors.fill,
                 disabledContentColor = Apple.colors.tertiaryLabel,
             ),
@@ -379,7 +381,7 @@ fun TintedButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.heightIn(min = 44.dp).scale(pressScale(interaction)),
-        shape = Apple.controlShape,
+        shape = CircleShape,
         interactionSource = interaction,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         colors =
@@ -498,7 +500,7 @@ fun SegmentedControl(
             modifier
                 .fillMaxWidth()
                 .height(48.dp)
-                .clip(Apple.controlShape)
+                .clip(CircleShape)
                 .background(Apple.colors.fill)
                 .padding(3.dp),
     ) {
@@ -511,8 +513,8 @@ fun SegmentedControl(
                         .offset(x = offset)
                         .width(segmentWidth)
                         .fillMaxHeight()
-                        .shadow(2.dp, RoundedCornerShape(8.dp))
-                        .clip(RoundedCornerShape(8.dp))
+                        .shadow(2.dp, CircleShape)
+                        .clip(CircleShape)
                         .background(if (isSystemInDarkTheme()) Color(0xFF636366) else Color.White),
             )
         }
@@ -580,16 +582,3 @@ fun ChoicePill(
         }
     }
 }
-
-/** Small status line used for sync state ("Saved on phone", conflicts). */
-@Composable
-fun StatusText(
-    text: String,
-    color: Color = Apple.colors.secondaryLabel,
-    modifier: Modifier = Modifier,
-) {
-    Text(text, style = MaterialTheme.typography.labelSmall, color = color, modifier = modifier)
-}
-
-@Composable
-fun VerticalGap(height: androidx.compose.ui.unit.Dp) = Spacer(Modifier.height(height))

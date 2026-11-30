@@ -167,6 +167,9 @@ class UiMeasurementsTest {
             composeRule.waitUntil(10_000) {
                 composeRule.onAllNodes(hasText("Morning walk")).fetchSemanticsNodes().isNotEmpty()
             }
+            // The seeded open task is in conflict, so sync asks once with a popup.
+            capture(output, "sync-conflict")
+            composeRule.onNodeWithText("Keep this phone's").performClick()
             composeRule.onAllNodes(hasText("Morning walk") and hasClickAction()).onFirst().performClick()
             capture(output, "task-edit")
             composeRule.onNodeWithText("Weekly").performScrollTo()
@@ -181,12 +184,8 @@ class UiMeasurementsTest {
                         hasAnySibling(hasText("Plan tomorrow's most important work and review the notes")),
                 ).performScrollTo()
                 .performClick()
-            composeRule.waitUntil(10_000) {
-                composeRule.onAllNodes(hasText("Add reason")).fetchSemanticsNodes().isNotEmpty()
-            }
-            composeRule.onNodeWithText("Add reason").performScrollTo().performClick()
             capture(output, "mark-not-done")
-            composeRule.onNodeWithText("Why wasn't this done?").performTextInput("Ran out of time")
+            composeRule.onNodeWithText("What got in the way? (optional)").performTextInput("Ran out of time")
             composeRule.onNodeWithText("Save").performClick()
             composeRule.waitUntil(10_000) {
                 composeRule.onAllNodes(hasText("Review this day")).fetchSemanticsNodes().isNotEmpty()
@@ -200,20 +199,27 @@ class UiMeasurementsTest {
 
             composeRule.onAllNodes(hasText("Habits") and hasClickAction()).onFirst().performClick()
             capture(output, "habits-list")
-            composeRule.onNodeWithText("Stayed away").performScrollTo().performClick()
-            composeRule.onNodeWithText("Missed").performScrollTo().performClick()
+            // Habit rows work like tasks: the pill records a slip and offers an optional note,
+            // and the circle checks in, which starts a streak and celebrates it.
+            composeRule.onNodeWithText("Slipped").performScrollTo().performClick()
             capture(output, "habit-missed-reflection")
-            composeRule.onNodeWithText("Cancel").performClick()
+            composeRule.onNodeWithText("Skip").performClick()
+            composeRule.onNodeWithContentDescription("Mark stayed away").performScrollTo().performClick()
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodes(hasText("Continue")).fetchSemanticsNodes().isNotEmpty()
+            }
+            capture(output, "streak-celebration")
+            composeRule.onNodeWithText("Continue").performClick()
             composeRule.onNodeWithContentDescription("Create a habit").performClick()
             capture(output, "habits-editor")
             composeRule.onNodeWithText("Sun").performScrollTo()
             capture(output, "habits-editor-days")
             composeRule.onNodeWithText("Cancel").performClick()
-            composeRule.onAllNodes(hasText("Details") and hasClickAction()).onFirst().performClick()
+            composeRule.onAllNodes(hasText("Read after breakfast") and hasClickAction()).onFirst().performClick()
             capture(output, "habits-detail")
-            composeRule.onNodeWithText("Update check-in").performScrollTo()
+            composeRule.onNodeWithText("Daily check-in").performScrollTo()
             capture(output, "habits-checkin")
-            composeRule.onNodeWithText("Missed").performScrollTo().performClick()
+            composeRule.onNodeWithText("Not done").performScrollTo().performClick()
             composeRule.onNodeWithText("What will help next time? (optional)").performScrollTo()
             capture(output, "habits-checkin-missed")
             composeRule.onNodeWithText("Edit habit").performScrollTo().performClick()
