@@ -19,6 +19,7 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.work.WorkManager
 import com.cibi.task.data.ReviewReminders
 import com.cibi.task.data.TaskEntity
@@ -29,6 +30,7 @@ import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.status.SessionStatus
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
@@ -90,6 +92,16 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         ReviewReminders.schedule(this)
+        // Online, the cloud is the source of truth: refresh on open and every minute while visible.
+        // Offline, edits stay on the phone and the queued sync runs once a connection returns.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    if (ownerId != null) app.tasks.refresh()
+                    delay(60_000)
+                }
+            }
+        }
         val client = app.supabase
         ownerId = preferences.getString("owner-id", null)
         locked = ownerId != null

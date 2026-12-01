@@ -23,6 +23,8 @@ data class HabitEntity(
     val lastSyncedAt: String? = null,
     /** Position the person dragged the habit to; null keeps the newest-first order. */
     val sortOrder: Int? = null,
+    /** Every-N-days habits (a haircut every 15 days); null repeats on the days in [daysMask]. */
+    val intervalDays: Int? = null,
 )
 
 @Serializable
@@ -37,9 +39,23 @@ data class RemoteHabit(
     @EncodeDefault(EncodeDefault.Mode.ALWAYS) @SerialName("archived_at") val archivedAt: String? = null,
     @SerialName("updated_at") val updatedAt: String,
     @EncodeDefault(EncodeDefault.Mode.ALWAYS) @SerialName("sort_order") val sortOrder: Int? = null,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS) @SerialName("interval_days") val intervalDays: Int? = null,
 )
 
-fun HabitEntity.toRemote() = RemoteHabit(id, ownerId, title, kind, cue, daysMask, startDate, archivedAt, updatedAt, sortOrder)
+fun HabitEntity.toRemote() = RemoteHabit(id, ownerId, title, kind, cue, daysMask, startDate, archivedAt, updatedAt, sortOrder, intervalDays)
 
 fun RemoteHabit.toLocal() =
-    HabitEntity(id, ownerId, title, kind, cue, daysMask, startDate, archivedAt, updatedAt, lastSyncedAt = updatedAt, sortOrder = sortOrder)
+    HabitEntity(
+        id,
+        ownerId,
+        title,
+        kind,
+        cue,
+        daysMask,
+        startDate,
+        archivedAt,
+        updatedAt,
+        lastSyncedAt = updatedAt,
+        sortOrder = sortOrder,
+        intervalDays = intervalDays,
+    )

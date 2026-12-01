@@ -70,12 +70,16 @@ import com.cibi.task.data.HabitReflection
 import com.cibi.task.data.HabitRepository
 import com.cibi.task.data.encodeHabitReflection
 import com.cibi.task.data.habitProgress
+import com.cibi.task.data.habitRound
+import com.cibi.task.data.habitRoundDoneOn
+import com.cibi.task.data.habitScheduleLabel
 import com.cibi.task.data.isHabitScheduled
 import com.cibi.task.data.reflection
 import com.cibi.task.data.weekStart
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 
 @Composable
 fun HabitsScreen(
@@ -335,8 +339,8 @@ fun HabitsScreen(
         NewHabitSheet(
             today = today,
             onDismiss = { creating = false },
-            onCreate = { title, kind, cue, mask, startDate ->
-                scope.launch { repository.add(ownerId, title, kind, cue, mask, startDate) }
+            onCreate = { title, kind, cue, mask, startDate, interval ->
+                scope.launch { repository.add(ownerId, title, kind, cue, mask, startDate, interval) }
                 creating = false
             },
         )
@@ -346,8 +350,8 @@ fun HabitsScreen(
             habit = habit,
             today = today,
             onDismiss = { editing = null },
-            onSave = { title, kind, cue, mask, startDate ->
-                scope.launch { repository.edit(habit, title, kind, cue, mask, startDate) }
+            onSave = { title, kind, cue, mask, startDate, interval ->
+                scope.launch { repository.edit(habit, title, kind, cue, mask, startDate, interval) }
                 editing = null
             },
         )
@@ -364,6 +368,8 @@ private fun HabitListRow(
 ) {
     val scheduled = isHabitScheduled(habit, today)
     val todayEntry = checkins.firstOrNull { it.habitId == habit.id && it.checkinDate == today.toString() }
+    val round = if (habit.intervalDays != null && scheduled) habitRound(habit, today) else null
+    val roundDone = round != null && habitRoundDoneOn(habit, checkins, today) != null
     var noting by remember(habit.id) { mutableStateOf(false) }
     val quit = habit.kind == "quit"
     val archived = habit.archivedAt != null
@@ -372,13 +378,20 @@ private fun HabitListRow(
     val (status, statusColor) =
         when {
             archived -> "Archived" to Apple.colors.secondaryLabel
+            !scheduled && habit.intervalDays != null ->
+                "Starts ${LocalDate.parse(habit.startDate).format(DateTimeFormatter.ofPattern("d MMM"))}" to
+                    Apple.colors.secondaryLabel
             !scheduled -> "Rest day" to Apple.colors.secondaryLabel
+            round != null && roundDone -> "Done · next round in ${ChronoUnit.DAYS.between(today, round.endInclusive) + 1}d" to accent
+            round != null && todayEntry?.succeeded != false ->
+                dueLabel(ChronoUnit.DAYS.between(today, round.endInclusive)) to
+                    Apple.colors.secondaryLabel
             todayEntry == null -> "Not checked in" to Apple.colors.secondaryLabel
             todayEntry.succeeded -> (if (quit) "Stayed away today" else "Done today") to accent
             else -> (if (quit) "Slip recorded" else "Missed today") to Apple.colors.orange
         }
     val canCheckIn = !archived && scheduled
-    val done = todayEntry?.succeeded == true
+    val done = todayEntry?.succeeded == true || roundDone
     val notDone = todayEntry?.succeeded == false
     // Each habit is its own card in its own colour; tapping the card opens it.
     Surface(
@@ -548,7 +561,7 @@ private fun HabitDetail(
                 DetailCell("Cue", habit.cue)
                 CellDivider()
             }
-            DetailCell("Scheduled", scheduleLabel(habit.daysMask))
+            DetailCell("Scheduled", habitScheduleLabel(habit.daysMask, habit.intervalDays))
             CellDivider()
             ActionCell(if (habit.archivedAt == null) "Archive" else "Restore", onArchive)
         }
@@ -565,7 +578,7 @@ private fun HabitDetail(
                         when {
                             recorded?.succeeded == true -> ActivityState.Done
                             recorded?.succeeded == false -> ActivityState.Missed
-                            !isHabitScheduled(habit, date) -> ActivityState.Unscheduled
+                            !isHabitScheduled(habit, date) || habit.intervalDays != null -> ActivityState.Unscheduled
                             else -> ActivityState.Empty
                         }
                     },
@@ -739,11 +752,10 @@ private fun HabitReflectionFields(
     }
 }
 
-private fun scheduleLabel(mask: Int): String =
-    if (mask == 127) {
-        "Every day"
-    } else {
-        listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-            .filterIndexed { index, _ -> mask and (1 shl index) != 0 }
-            .joinToString(", ")
+/** How long is left in an every-N-days round. */
+private fun dueLabel(daysLeft: Long): String =
+    when (daysLeft) {
+        0L -> "Due today"
+        1L -> "Due by tomorrow"
+        else -> "Due within $daysLeft days"
     }
