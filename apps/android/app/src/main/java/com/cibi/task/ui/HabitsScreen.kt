@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -93,6 +94,7 @@ fun HabitsScreen(
     var editing by remember { mutableStateOf<HabitEntity?>(null) }
     var creating by remember { mutableStateOf(false) }
     var returnToProgress by rememberSaveable { mutableStateOf(false) }
+    var reordering by rememberSaveable { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     val selected = habits.firstOrNull { it.id == selectedId }
     val today by rememberLocalDate()
@@ -165,7 +167,8 @@ fun HabitsScreen(
         } else {
             Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Apple.gutter)) {
                 Spacer(Modifier.height(12.dp))
-                val active = habits.filter { it.archivedAt == null }
+                // A dragged order wins; habits never moved keep the newest-first order after them.
+                val active = habits.filter { it.archivedAt == null }.sortedBy { it.sortOrder ?: Int.MAX_VALUE }
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     // The longest running streak, always in view, like Duolingo's top bar.
                     StreakFlame(
@@ -175,6 +178,16 @@ fun HabitsScreen(
                         modifier = Modifier.padding(start = 4.dp),
                     )
                     Spacer(Modifier.weight(1f))
+                    if (active.size > 1) {
+                        // Reorder mode: cards become rows with a grip; tap the tick to finish.
+                        IconButton(onClick = { reordering = !reordering }) {
+                            Icon(
+                                if (reordering) Icons.Rounded.Check else Icons.Rounded.SwapVert,
+                                contentDescription = if (reordering) "Done reordering" else "Reorder habits",
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
                     IconButton(onClick = { creating = true }) {
                         Icon(Icons.Rounded.Add, contentDescription = "Create a habit", tint = MaterialTheme.colorScheme.primary)
                     }
@@ -200,18 +213,40 @@ fun HabitsScreen(
                         }
                     }
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    active.forEach { habit ->
-                        HabitListRow(
-                            habit,
-                            checkins,
-                            today,
-                            onOpen = {
-                                returnToProgress = false
-                                selectedId = habit.id
-                            },
-                            onCheckIn = { succeeded, note -> checkInToday(habit, succeeded, note) },
-                        )
+                if (reordering && active.size > 1) {
+                    InsetGroup {
+                        ReorderColumn(
+                            items = active,
+                            itemKey = { it.id },
+                            onDrop = { ordered -> scope.launch { repository.reorder(ordered) } },
+                            divider = { CellDivider(start = 48.dp) },
+                        ) { habit, handle, _ ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.fillMaxWidth().padding(end = 16.dp, top = 6.dp, bottom = 6.dp),
+                            ) {
+                                DragGrip(handle, "Move ${habit.title}")
+                                HabitIconTile(quit = habit.kind == "quit", accent = habitAccent(habit.title), size = 32)
+                                Text(habit.title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                    SectionFooter("Drag the grips to put habits in your order, then tap the tick.")
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        active.forEach { habit ->
+                            HabitListRow(
+                                habit,
+                                checkins,
+                                today,
+                                onOpen = {
+                                    returnToProgress = false
+                                    selectedId = habit.id
+                                },
+                                onCheckIn = { succeeded, note -> checkInToday(habit, succeeded, note) },
+                            )
+                        }
                     }
                 }
                 val archived = habits.filter { it.archivedAt != null }

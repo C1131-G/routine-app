@@ -175,7 +175,7 @@ class TaskRepository(
                             seriesId = key,
                             isDone = false,
                             // Each repeat starts with a fresh checklist.
-                            steps = encodeSteps(task.stepList().map { it.copy(done = false) }),
+                            steps = encodeSteps(task.stepList().map { it.reset() }),
                             incompleteReason = null,
                             reviewNote = null,
                             updatedAt = now(),
@@ -233,9 +233,9 @@ class TaskRepository(
                 // Finishing by hand ticks every step; reopening a fully ticked task unticks them.
                 steps =
                     when {
-                        done -> encodeSteps(task.stepList().map { it.copy(done = true) })
+                        done -> encodeSteps(task.stepList().map { it.copy(done = true, notDone = false) })
                         task.stepList().let { it.isNotEmpty() && it.all { step -> step.done } } ->
-                            encodeSteps(task.stepList().map { it.copy(done = false) })
+                            encodeSteps(task.stepList().map { it.reset() })
                         else -> task.steps
                     },
                 incompleteReason = null,

@@ -10,7 +10,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         TaskEntity::class, DailyReview::class, HabitEntity::class, HabitCheckin::class,
         WeeklyReview::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
 )
 abstract class RoutineDatabase : RoomDatabase() {
@@ -24,6 +24,13 @@ abstract class RoutineDatabase : RoomDatabase() {
 
     abstract fun weeklyReviews(): WeeklyReviewDao
 }
+
+val MIGRATION_8_9 =
+    object : Migration(8, 9) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE habits ADD COLUMN sortOrder INTEGER")
+        }
+    }
 
 val MIGRATION_7_8 =
     object : Migration(7, 8) {
