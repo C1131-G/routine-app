@@ -209,8 +209,6 @@ class UiMeasurementsTest {
             composeRule.onNodeWithText("Continue").performClick()
             composeRule.onNodeWithContentDescription("Create a habit").performClick()
             capture(output, "habits-editor")
-            composeRule.onNodeWithText("Sun").performScrollTo()
-            capture(output, "habits-editor-days")
             composeRule.onNodeWithText("Cancel").performClick()
             composeRule.onAllNodes(hasText("Read after breakfast") and hasClickAction()).onFirst().performClick()
             capture(output, "habits-detail")
@@ -221,6 +219,8 @@ class UiMeasurementsTest {
             capture(output, "habits-checkin-missed")
             composeRule.onNodeWithText("Edit habit").performScrollTo().performClick()
             capture(output, "habits-edit")
+            composeRule.onNodeWithText("Weekdays").performScrollTo()
+            capture(output, "habits-edit-days")
             composeRule.onNodeWithText("Cancel").performClick()
             composeRule.onNodeWithContentDescription("Back to Habits").performScrollTo().performClick()
 
@@ -233,7 +233,7 @@ class UiMeasurementsTest {
 
             composeRule.onAllNodes(hasText("Settings") and hasClickAction()).onFirst().performClick()
             capture(output, "settings")
-            composeRule.onNodeWithText("Delete all Routine data").performScrollTo().performClick()
+            composeRule.onNodeWithText("Delete all Crou data").performScrollTo().performClick()
             capture(output, "settings-delete")
 
             composeRule.runOnIdle { screen.value = "login" }

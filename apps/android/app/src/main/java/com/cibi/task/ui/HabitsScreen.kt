@@ -282,22 +282,23 @@ fun HabitsScreen(
         )
     }
 
-    if (creating || editing != null) {
-        HabitEditorDialog(
-            habit = editing,
-            onDismiss = {
+    if (creating) {
+        NewHabitSheet(
+            today = today,
+            onDismiss = { creating = false },
+            onCreate = { title, kind, cue, mask, startDate ->
+                scope.launch { repository.add(ownerId, title, kind, cue, mask, startDate) }
                 creating = false
-                editing = null
             },
+        )
+    }
+    editing?.let { habit ->
+        EditHabitSheet(
+            habit = habit,
+            today = today,
+            onDismiss = { editing = null },
             onSave = { title, kind, cue, mask, startDate ->
-                scope.launch {
-                    if (editing == null) {
-                        repository.add(ownerId, title, kind, cue, mask, startDate)
-                    } else {
-                        repository.edit(requireNotNull(editing), title, kind, cue, mask, startDate)
-                    }
-                }
-                creating = false
+                scope.launch { repository.edit(habit, title, kind, cue, mask, startDate) }
                 editing = null
             },
         )
@@ -335,10 +336,9 @@ private fun HabitListRow(
         // One tap on the circle checks in for today, exactly like finishing a task.
         if (canCheckIn) {
             CompletionCircle(
-                checked = done || notDone,
+                checked = done,
                 onCheckedChange = { if (!done) onCheckIn(true, "") },
-                tint = if (notDone) Apple.colors.orange else Apple.colors.green,
-                mark = if (notDone) Icons.Rounded.Close else Icons.Rounded.Check,
+                tint = Apple.colors.green,
                 modifier = Modifier.semantics { contentDescription = if (quit) "Mark stayed away" else "Mark done" },
             )
         } else {

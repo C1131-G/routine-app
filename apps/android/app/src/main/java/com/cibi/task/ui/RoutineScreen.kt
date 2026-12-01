@@ -32,8 +32,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -79,10 +79,10 @@ fun RoutineScreen(
             when {
                 !configured ->
                     CenterMessage(
-                        "Routine needs a Supabase project",
+                        "Crou needs a Supabase project",
                         "Set the project URL and publishable key in the build environment.",
                     )
-                loading -> CenterMessage("Opening Routine", "Loading your saved session…", progress = true)
+                loading -> CenterMessage("Opening Crou", "Loading your saved session…", progress = true)
                 ownerId == null -> LoginScreen(busy, message, onSignIn)
                 locked ->
                     CenterMessage(
@@ -125,13 +125,13 @@ private fun AppMark(size: Dp) {
                 .size(size)
                 .shadow(8.dp, RoundedCornerShape(size * 0.225f), ambientColor = MaterialTheme.colorScheme.primary)
                 .clip(RoundedCornerShape(size * 0.225f))
-                .background(MaterialTheme.colorScheme.primary),
+                // Same indigo-to-violet as the launcher icon.
+                .background(Brush.linearGradient(listOf(Color(0xFF5E5CE6), Color(0xFF8E44D9)))),
         contentAlignment = Alignment.Center,
     ) {
         Image(
-            painter = painterResource(R.drawable.ic_routine_mark),
+            painter = painterResource(R.drawable.ic_crou_mark),
             contentDescription = null,
-            colorFilter = ColorFilter.tint(Color.White),
             modifier = Modifier.size(size * 0.6f),
         )
     }
@@ -186,7 +186,9 @@ private fun LoginScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         AppMark(80.dp)
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(12.dp))
+        Text("Crou", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.height(16.dp))
         Text("Welcome back", style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
         Spacer(Modifier.height(6.dp))
         Text(
@@ -222,7 +224,7 @@ private fun LoginScreen(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
                 color =
-                    if (message.startsWith("Your Routine data was deleted")) {
+                    if (message.startsWith("Your Crou data was deleted")) {
                         Apple.colors.green
                     } else {
                         Apple.colors.red

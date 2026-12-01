@@ -192,7 +192,7 @@ private fun SettingsScreen(
         InsetGroup {
             ActionCell("Sign out", onSignOut, enabled = !busy)
             CellDivider()
-            ActionCell("Delete all Routine data", { confirmDelete = true }, enabled = !busy, destructive = true)
+            ActionCell("Delete all Crou data", { confirmDelete = true }, enabled = !busy, destructive = true)
         }
         SectionFooter("Deletes your records from this phone and Supabase. Your sign-in account stays available.")
         BottomBarSpacer()
@@ -201,7 +201,7 @@ private fun SettingsScreen(
         val canDelete = !busy && confirmation == "DELETE"
         AlertDialog(
             onDismissRequest = { if (!busy) confirmDelete = false },
-            title = { Text("Delete all Routine data?", style = MaterialTheme.typography.titleMedium) },
+            title = { Text("Delete all Crou data?", style = MaterialTheme.typography.titleMedium) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
