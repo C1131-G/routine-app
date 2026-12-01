@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.cibi.task.data.TaskEntity
 import com.cibi.task.data.TaskStep
+import com.cibi.task.data.reset
 import com.cibi.task.data.stepList
 import kotlinx.coroutines.delay
 
