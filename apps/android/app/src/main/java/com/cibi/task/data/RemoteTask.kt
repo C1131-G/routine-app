@@ -20,6 +20,7 @@ data class RemoteTask(
     @EncodeDefault(EncodeDefault.Mode.ALWAYS) @SerialName("review_note") val reviewNote: String? = null,
     @EncodeDefault(EncodeDefault.Mode.ALWAYS) val category: String? = null,
     @EncodeDefault(EncodeDefault.Mode.ALWAYS) val steps: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS) @SerialName("sort_order") val sortOrder: Int? = null,
 )
 
 fun TaskEntity.toRemote() =
@@ -38,6 +39,7 @@ fun TaskEntity.toRemote() =
         reviewNote,
         category,
         steps,
+        sortOrder,
     )
 
 fun RemoteTask.toLocal() =
@@ -57,4 +59,5 @@ fun RemoteTask.toLocal() =
         reviewNote = reviewNote,
         category = category,
         steps = steps,
+        sortOrder = sortOrder,
     )

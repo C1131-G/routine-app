@@ -210,6 +210,17 @@ class TaskRepository(
         scheduleSync()
     }
 
+    /** Saves the order the person dragged the tasks into, top to bottom. */
+    suspend fun reorder(tasks: List<TaskEntity>) {
+        val stamp = now()
+        tasks.forEachIndexed { index, task ->
+            if (task.sortOrder != index) {
+                dao.upsert(task.copy(sortOrder = index, updatedAt = stamp, pending = true, conflict = false))
+            }
+        }
+        scheduleSync()
+    }
+
     suspend fun setDone(
         task: TaskEntity,
         done: Boolean,
@@ -217,8 +228,14 @@ class TaskRepository(
         dao.upsert(
             task.copy(
                 isDone = done,
-                // Finishing by hand ticks every step too, so the two never disagree.
-                steps = if (done) encodeSteps(task.stepList().map { it.copy(done = true) }) else task.steps,
+                // Finishing by hand ticks every step; reopening a fully ticked task unticks them.
+                steps =
+                    when {
+                        done -> encodeSteps(task.stepList().map { it.copy(done = true) })
+                        task.stepList().let { it.isNotEmpty() && it.all { step -> step.done } } ->
+                            encodeSteps(task.stepList().map { it.copy(done = false) })
+                        else -> task.steps
+                    },
                 incompleteReason = null,
                 reviewNote = null,
                 updatedAt = now(),

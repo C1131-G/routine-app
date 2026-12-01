@@ -27,4 +27,6 @@ data class TaskEntity(
     val category: String? = null,
     /** JSON list of [TaskStep]; null when the task has no steps. */
     val steps: String? = null,
+    /** Position the person dragged the task to; null keeps the default time order. */
+    val sortOrder: Int? = null,
 )
