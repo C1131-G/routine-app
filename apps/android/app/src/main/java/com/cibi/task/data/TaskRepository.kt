@@ -82,6 +82,8 @@ class TaskRepository(
                 seriesId = if (frequency == "once") null else task.seriesId ?: task.id,
                 category = category,
                 steps = encodeSteps(steps),
+                // A done task with a step left open (added or unticked) is no longer done.
+                isDone = task.isDone && steps.all { it.done },
                 updatedAt = now(),
                 pending = true,
                 conflict = false,

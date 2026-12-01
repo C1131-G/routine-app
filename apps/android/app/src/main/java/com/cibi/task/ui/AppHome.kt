@@ -193,6 +193,7 @@ private fun SettingsScreen(
         }
         SectionFooter("The export includes unsynced changes. Keep the JSON file private.")
         ReviewSettingsSection()
+        AppUpdateSection()
         SectionHeader("Account")
         InsetGroup {
             ActionCell("Sign out", onSignOut, enabled = !busy)
