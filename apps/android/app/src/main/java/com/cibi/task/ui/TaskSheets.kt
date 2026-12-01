@@ -21,11 +21,9 @@ import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.Event
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.WbTwilight
-import androidx.compose.material.icons.rounded.Work
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -252,24 +250,11 @@ fun StepInput(onAdd: (String) -> Unit) {
 
 @Composable
 private fun CategoryCards(draft: TaskDraft) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-        OptionCard(
-            Icons.Rounded.Person,
-            "Personal",
-            "Life and home",
-            selected = draft.category != "work",
-            onClick = { draft.category = "personal" },
-            modifier = Modifier.weight(1f),
-        )
-        OptionCard(
-            Icons.Rounded.Work,
-            "Work",
-            "Job and projects",
-            selected = draft.category == "work",
-            onClick = { draft.category = "work" },
-            modifier = Modifier.weight(1f),
-        )
-    }
+    SegmentedControl(
+        options = listOf("Personal", "Work"),
+        selectedIndex = if (draft.category == "work") 1 else 0,
+        onSelect = { draft.category = if (it == 1) "work" else "personal" },
+    )
 }
 
 @Composable

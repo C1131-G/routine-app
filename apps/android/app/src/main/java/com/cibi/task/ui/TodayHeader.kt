@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.cibi.task.data.weekStart
 import java.time.LocalDate
@@ -229,52 +230,18 @@ fun DayProgressCard(
 ) {
     val allDone = progress.total > 0 && progress.done == progress.total
     val haptics = LocalHapticFeedback.current
-    val pop = rememberPop(allDone)
     val previous = remember { booleanArrayOf(allDone) }
     LaunchedEffect(allDone) {
         if (allDone && !previous[0]) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
         previous[0] = allDone
     }
-    val ring = rememberFill(progress.fraction, delayMillis = 100)
-    val ringColor by animateColorAsState(
-        if (allDone) Apple.colors.green else MaterialTheme.colorScheme.primary,
-        Apple.settle(),
-        label = "dayRing",
-    )
-    val track = Apple.colors.fill
     InsetGroup {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.fillMaxWidth().padding(16.dp),
         ) {
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(64.dp).scale(pop)) {
-                Canvas(Modifier.fillMaxSize()) {
-                    val stroke = 8.dp.toPx()
-                    drawCircle(track, radius = size.minDimension / 2 - stroke / 2, style = Stroke(stroke))
-                    if (ring > 0f) {
-                        drawArc(
-                            ringColor,
-                            -90f,
-                            360f * ring,
-                            false,
-                            topLeft = Offset(stroke / 2, stroke / 2),
-                            size = Size(size.width - stroke, size.height - stroke),
-                            style = Stroke(stroke, cap = StrokeCap.Round),
-                        )
-                    }
-                }
-                if (allDone) {
-                    Icon(Icons.Rounded.Check, contentDescription = null, tint = Apple.colors.green, modifier = Modifier.size(28.dp))
-                } else {
-                    AnimatedCount(
-                        progress.done,
-                        MaterialTheme.typography.titleMedium,
-                        MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-            }
+            ProgressRingBadge(progress.done, progress.total, size = 64.dp, stroke = 8.dp)
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     when {
@@ -294,6 +261,50 @@ fun DayProgressCard(
                     color = Apple.colors.secondaryLabel,
                 )
             }
+        }
+    }
+}
+
+/**
+ * A ring that fills with progress and shows the count inside; when everything is done it turns
+ * green and shows a tick with a small pop. Used by the day card and the steps sheet.
+ */
+@Composable
+fun ProgressRingBadge(
+    done: Int,
+    total: Int,
+    size: Dp,
+    stroke: Dp,
+) {
+    val allDone = total > 0 && done == total
+    val pop = rememberPop(allDone)
+    val ring = rememberFill(if (total == 0) 0f else done.toFloat() / total, delayMillis = 100)
+    val ringColor by animateColorAsState(
+        if (allDone) Apple.colors.green else MaterialTheme.colorScheme.primary,
+        Apple.settle(),
+        label = "progressRing",
+    )
+    val track = Apple.colors.fill
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(size).scale(pop)) {
+        Canvas(Modifier.fillMaxSize()) {
+            val width = stroke.toPx()
+            drawCircle(track, radius = this.size.minDimension / 2 - width / 2, style = Stroke(width))
+            if (ring > 0f) {
+                drawArc(
+                    ringColor,
+                    -90f,
+                    360f * ring,
+                    false,
+                    topLeft = Offset(width / 2, width / 2),
+                    size = Size(this.size.width - width, this.size.height - width),
+                    style = Stroke(width, cap = StrokeCap.Round),
+                )
+            }
+        }
+        if (allDone) {
+            Icon(Icons.Rounded.Check, contentDescription = null, tint = Apple.colors.green, modifier = Modifier.size(size * 0.44f))
+        } else {
+            AnimatedCount(done, MaterialTheme.typography.titleMedium, MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
         }
     }
 }

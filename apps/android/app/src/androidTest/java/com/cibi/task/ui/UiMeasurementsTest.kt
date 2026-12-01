@@ -173,7 +173,7 @@ class UiMeasurementsTest {
             composeRule.onNodeWithText("Keep this phone's").performClick()
             composeRule.onAllNodes(hasText("Morning walk") and hasClickAction()).onFirst().performClick()
             capture(output, "task-steps")
-            composeRule.onNodeWithText("Close").performClick()
+            composeRule.onNodeWithContentDescription("Close").performClick()
             composeRule.onAllNodes(hasText("Morning walk") and hasClickAction()).onFirst().performTouchInput { longClick() }
             capture(output, "task-edit")
             composeRule.onNodeWithText("Weekly").performScrollTo()

@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.TrendingUp
-import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.Weekend
@@ -164,26 +162,11 @@ private fun HabitPreview(draft: HabitDraft) {
 
 @Composable
 private fun KindCards(draft: HabitDraft) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-        OptionCard(
-            Icons.AutoMirrored.Rounded.TrendingUp,
-            "Build",
-            "Start something",
-            selected = !draft.quit,
-            onClick = { draft.kind = "build" },
-            modifier = Modifier.weight(1f),
-            tint = Apple.colors.green,
-        )
-        OptionCard(
-            Icons.Rounded.Block,
-            "Leave",
-            "Stop something",
-            selected = draft.quit,
-            onClick = { draft.kind = "quit" },
-            modifier = Modifier.weight(1f),
-            tint = Apple.colors.orange,
-        )
-    }
+    SegmentedControl(
+        options = listOf("Build", "Leave"),
+        selectedIndex = if (draft.quit) 1 else 0,
+        onSelect = { draft.kind = if (it == 1) "quit" else "build" },
+    )
 }
 
 @Composable

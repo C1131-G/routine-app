@@ -54,7 +54,6 @@ import com.cibi.task.data.isMarkedNotDone
 import com.cibi.task.data.repeatLabel
 import com.cibi.task.data.stepList
 import com.cibi.task.data.tasksReadyForReview
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -278,7 +277,7 @@ fun PlanningScreen(
         BottomBarSpacer()
     }
     allTasks.firstOrNull { it.id == openSteps }?.let { task ->
-        TaskStepsDialog(
+        TaskStepsSheet(
             task = task,
             onChange = { steps -> onStepsChange(task, steps) },
             onEdit = {
@@ -399,84 +398,6 @@ private fun TaskRow(
             }
         }
     }
-}
-
-/**
- * The task's checklist as a popup. Ticking the last step finishes the task and closes the
- * popup; a new step can be added at the bottom.
- */
-@Composable
-private fun TaskStepsDialog(
-    task: TaskEntity,
-    onChange: (List<TaskStep>) -> Unit,
-    onEdit: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var steps by remember(task.id) { mutableStateOf(task.stepList()) }
-    val done = steps.count { it.done }
-    val allDone = steps.isNotEmpty() && done == steps.size
-    var finishedHere by remember(task.id) { mutableStateOf(false) }
-    LaunchedEffect(finishedHere) {
-        if (finishedHere) {
-            delay(700)
-            onDismiss()
-        }
-    }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(task.title, style = MaterialTheme.typography.titleMedium)
-                if (steps.isNotEmpty()) {
-                    Text(
-                        if (allDone) "All steps done" else "$done of ${steps.size} steps done",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (allDone) Apple.colors.green else Apple.colors.secondaryLabel,
-                    )
-                }
-            }
-        },
-        text = {
-            Column(modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                if (steps.isEmpty()) {
-                    Text(
-                        "No steps yet. Add the instructions to follow, one at a time.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Apple.colors.secondaryLabel,
-                        modifier = Modifier.padding(bottom = 8.dp),
-                    )
-                }
-                steps.forEachIndexed { index, step ->
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                        CompletionCircle(
-                            checked = step.done,
-                            onCheckedChange = { checked ->
-                                steps = steps.mapIndexed { i, s -> if (i == index) s.copy(done = checked) else s }
-                                onChange(steps)
-                                if (steps.all { it.done }) finishedHere = true
-                            },
-                            tint = Apple.colors.green,
-                            modifier = Modifier.semantics { contentDescription = "Step ${index + 1}: ${step.text}" },
-                        )
-                        Text(
-                            step.text,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = if (step.done) Apple.colors.secondaryLabel else MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-                InsetGroup(Modifier.padding(top = 8.dp)) {
-                    StepInput(onAdd = {
-                        steps = steps + TaskStep(it)
-                        onChange(steps)
-                    })
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
-        dismissButton = { TextButton(onClick = onEdit) { Text("Edit task", fontWeight = FontWeight.Normal) } },
-    )
 }
 
 /** Asked after a habit is marked not done: both fields are optional, and Skip keeps the mark. */
