@@ -28,6 +28,8 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -442,7 +444,12 @@ private fun HabitDetail(
                 Text(backLabel, fontWeight = FontWeight.Normal)
             }
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = onEdit) { Text("Edit habit", fontWeight = FontWeight.Normal) }
+            IconButton(onClick = onEdit) {
+                Icon(Icons.Rounded.Edit, contentDescription = "Edit habit", tint = MaterialTheme.colorScheme.primary)
+            }
+            IconButton(onClick = { confirmDelete = true }) {
+                Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete habit", tint = Apple.colors.red)
+            }
         }
         LargeTitle(habit.title, if (quit) "A habit to leave" else "A habit to build")
         Spacer(Modifier.height(16.dp))
@@ -457,8 +464,6 @@ private fun HabitDetail(
             DetailCell("Scheduled", scheduleLabel(habit.daysMask))
             CellDivider()
             ActionCell(if (habit.archivedAt == null) "Archive" else "Restore", onArchive)
-            CellDivider()
-            ActionCell("Delete habit", { confirmDelete = true }, destructive = true)
         }
         if (message != null) SectionFooter(message, color = Apple.colors.red)
 
