@@ -173,7 +173,7 @@ class UiMeasurementsTest {
             capture(output, "task-edit")
             composeRule.onNodeWithText("Weekly").performScrollTo()
             capture(output, "task-edit-options")
-            composeRule.onNodeWithText("Cancel").performClick()
+            composeRule.onNodeWithContentDescription("Close").performClick()
             capture(output, "today")
             composeRule.onNodeWithText("Review this day").assertDoesNotExist()
             // Not done is one tap on the cross, with no follow-up.
@@ -217,11 +217,11 @@ class UiMeasurementsTest {
             composeRule.onNodeWithText("Not done").performScrollTo().performClick()
             composeRule.onNodeWithText("What will help next time? (optional)").performScrollTo()
             capture(output, "habits-checkin-missed")
-            composeRule.onNodeWithText("Edit habit").performScrollTo().performClick()
+            composeRule.onNodeWithContentDescription("Edit habit").performClick()
             capture(output, "habits-edit")
             composeRule.onNodeWithText("Weekdays").performScrollTo()
             capture(output, "habits-edit-days")
-            composeRule.onNodeWithText("Cancel").performClick()
+            composeRule.onNodeWithContentDescription("Close").performClick()
             composeRule.onNodeWithContentDescription("Back to Habits").performScrollTo().performClick()
 
             composeRule.onAllNodes(hasText("Progress") and hasClickAction()).onFirst().performClick()

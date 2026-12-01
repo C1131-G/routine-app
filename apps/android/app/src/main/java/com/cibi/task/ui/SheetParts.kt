@@ -19,10 +19,11 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -33,9 +34,13 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -70,6 +75,10 @@ import java.time.ZoneId
 /**
  * A bottom sheet that walks through [steps] pages. The header holds Cancel/Back and the
  * step count, a bar shows progress, and one primary button moves forward.
+ *
+ * The sheet keeps one fixed height for every step and pins the button to its bottom, so
+ * nothing jumps when the step changes or the keyboard opens. The sheet's own window insets
+ * already make room for the keyboard; adding imePadding on top of that resized it twice.
  */
 @Composable
 fun StepSheet(
@@ -85,7 +94,7 @@ fun StepSheet(
 ) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = Apple.colors.groupedBackground) {
-        Column(modifier = Modifier.fillMaxWidth().imePadding().padding(horizontal = Apple.gutter)) {
+        Column(modifier = Modifier.fillMaxWidth().fillMaxHeight(0.86f).padding(horizontal = Apple.gutter)) {
             SheetHeader(
                 leading = if (step == 0) "Cancel" else "Back",
                 onLeading = { if (step == 0) onDismiss() else onStep(step - 1) },
@@ -98,30 +107,36 @@ fun StepSheet(
                 targetState = step,
                 transitionSpec = { slideAlong(forward = targetState > initialState) },
                 label = "sheetStep",
+                modifier = Modifier.weight(1f),
             ) { shown ->
                 Column(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
-                    modifier = Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
                 ) { content(shown) }
             }
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(12.dp))
             PrimaryButton(
                 onClick = { if (step < steps - 1) onStep(step + 1) else onFinish() },
                 enabled = nextEnabled,
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(if (step < steps - 1) "Continue" else finishLabel) }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(16.dp))
         }
     }
 }
 
-/** A single-page sheet for editing, with Cancel and Save in the header like iOS. */
+/**
+ * A single-page sheet for editing. The header carries the actions as icons:
+ * close on the left, delete (when offered) and save on the right.
+ */
 @Composable
 fun EditSheet(
     title: String,
     saveEnabled: Boolean,
     onDismiss: () -> Unit,
     onSave: () -> Unit,
+    onDelete: (() -> Unit)? = null,
+    deleteDescription: String = "Delete",
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -130,51 +145,55 @@ fun EditSheet(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .imePadding()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = Apple.gutter),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            SheetHeader(
-                leading = "Cancel",
-                onLeading = onDismiss,
-                title = title,
-                trailing = "Save",
-                trailingEnabled = saveEnabled,
-                onTrailing = onSave,
-            )
+            Box(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.CenterStart)) {
+                    Icon(Icons.Rounded.Close, contentDescription = "Close", tint = Apple.colors.secondaryLabel)
+                }
+                Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.align(Alignment.Center))
+                Row(modifier = Modifier.align(Alignment.CenterEnd)) {
+                    if (onDelete != null) {
+                        IconButton(onClick = onDelete) {
+                            Icon(Icons.Rounded.DeleteOutline, contentDescription = deleteDescription, tint = Apple.colors.red)
+                        }
+                    }
+                    IconButton(onClick = onSave, enabled = saveEnabled) {
+                        Icon(
+                            Icons.Rounded.Check,
+                            contentDescription = "Save",
+                            tint = if (saveEnabled) MaterialTheme.colorScheme.primary else Apple.colors.tertiaryLabel,
+                        )
+                    }
+                }
+            }
             content()
             Spacer(Modifier.height(16.dp))
         }
     }
 }
 
+/** Step sheet header: Cancel or Back on the left, the title, and the step count on the right. */
 @Composable
 private fun SheetHeader(
     leading: String,
     onLeading: () -> Unit,
     title: String,
     trailing: String,
-    trailingEnabled: Boolean = true,
-    onTrailing: (() -> Unit)? = null,
 ) {
     Box(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
         TextButton(onClick = onLeading, modifier = Modifier.align(Alignment.CenterStart)) {
             Text(leading, fontWeight = FontWeight.Normal)
         }
         Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.align(Alignment.Center))
-        if (onTrailing != null) {
-            TextButton(onClick = onTrailing, enabled = trailingEnabled, modifier = Modifier.align(Alignment.CenterEnd)) {
-                Text(trailing, fontWeight = FontWeight.SemiBold)
-            }
-        } else {
-            Text(
-                trailing,
-                style = MaterialTheme.typography.bodyMedium,
-                color = Apple.colors.secondaryLabel,
-                modifier = Modifier.align(Alignment.CenterEnd).padding(end = 8.dp),
-            )
-        }
+        Text(
+            trailing,
+            style = MaterialTheme.typography.bodyMedium,
+            color = Apple.colors.secondaryLabel,
+            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 8.dp),
+        )
     }
 }
 

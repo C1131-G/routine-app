@@ -37,9 +37,6 @@ private const val EVERY_DAY = 0b1111111
 private const val WEEKDAYS = 0b0011111
 private val dayNames = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
-private val buildIdeas = listOf("Read 10 pages", "Walk 20 minutes", "Drink a glass of water", "Meditate 5 minutes", "Write 3 lines")
-private val leaveIdeas = listOf("No sugar after dinner", "No phone in bed", "No snoozing", "No social media before noon")
-
 // A cue is an existing moment the habit hangs on. Plans phrased "after X, I will Y"
 // (implementation intentions) are followed through more reliably than a bare goal.
 private val cueIdeas = listOf("After breakfast", "After I brush my teeth", "When I get home", "Before bed", "After lunch")
@@ -88,11 +85,9 @@ fun NewHabitSheet(
                     draft.title,
                     { draft.title = it.take(120) },
                     if (draft.quit) "What will you stop?" else "What will you do?",
-                    autoFocus = true,
+                    autoFocus = false,
                     onDone = { if (draft.title.isNotBlank()) step = 1 },
                 )
-                FieldLabel("Ideas")
-                QuickChips(if (draft.quit) leaveIdeas else buildIdeas, draft.title) { draft.title = it }
             }
             1 -> {
                 StepQuestion("When does it happen?", "Tie it to something you already do. It's easier to remember.")

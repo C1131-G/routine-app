@@ -21,7 +21,6 @@ import androidx.compose.material.icons.rounded.WbTwilight
 import androidx.compose.material.icons.rounded.Work
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -32,7 +31,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.cibi.task.data.TaskEntity
 import com.cibi.task.data.categoryOrPersonal
@@ -101,7 +99,7 @@ fun NewTaskSheet(
         when (shown) {
             0 -> {
                 StepQuestion("What do you want to do?")
-                BigTitleField(draft.title, { draft.title = it.take(240) }, "Call the dentist", autoFocus = true, onDone = {
+                BigTitleField(draft.title, { draft.title = it.take(240) }, "Call the dentist", autoFocus = false, onDone = {
                     if (draft.nameReady) step = 1
                 })
                 CategoryCards(draft)
@@ -144,6 +142,8 @@ fun EditTaskSheet(
         saveEnabled = draft.nameReady && draft.repeatReady,
         onDismiss = onDismiss,
         onSave = { onSave(draft.title.trim(), draft.date.toString(), draft.time?.toString(), draft.frequency, draft.category) },
+        onDelete = onDelete,
+        deleteDescription = if (task.frequency == "once") "Delete task" else "Delete and stop repeating",
     ) {
         BigTitleField(draft.title, { draft.title = it.take(240) }, "Task", autoFocus = false)
         CategoryCards(draft)
@@ -152,13 +152,6 @@ fun EditTaskSheet(
         TimePicks(draft)
         FieldLabel("Repeat")
         RepeatCards(draft)
-        TextButton(onClick = onDelete, modifier = Modifier.fillMaxWidth()) {
-            Text(
-                if (task.frequency == "once") "Delete task" else "Delete and stop repeating",
-                color = Apple.colors.red,
-                fontWeight = FontWeight.Normal,
-            )
-        }
     }
 }
 
