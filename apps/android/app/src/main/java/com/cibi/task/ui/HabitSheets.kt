@@ -7,13 +7,19 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DateRange
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.Weekend
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,7 +34,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.cibi.task.data.HABIT_INTERVALS
 import com.cibi.task.data.HabitEntity
+import com.cibi.task.data.habitScheduleLabel
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -43,14 +51,19 @@ class HabitDraft(
     cue: String,
     mask: Int,
     startDate: LocalDate,
+    interval: Int? = null,
 ) {
     var title by mutableStateOf(title)
     var kind by mutableStateOf(kind)
     var cue by mutableStateOf(cue)
     var mask by mutableIntStateOf(mask)
     var startDate by mutableStateOf(startDate)
+
+    /** Every N days; null means the chosen weekdays in [mask]. */
+    var interval by mutableStateOf(interval)
     val quit: Boolean get() = kind == "quit"
-    val ready: Boolean get() = title.isNotBlank() && mask != 0
+    val daysReady: Boolean get() = interval != null || mask != 0
+    val ready: Boolean get() = title.isNotBlank() && daysReady
 }
 
 /** New habit in three steps: what, when it happens, then the plan in one sentence. */
@@ -58,7 +71,7 @@ class HabitDraft(
 fun NewHabitSheet(
     today: LocalDate,
     onDismiss: () -> Unit,
-    onCreate: (title: String, kind: String, cue: String, mask: Int, startDate: String) -> Unit,
+    onCreate: (title: String, kind: String, cue: String, mask: Int, startDate: String, interval: Int?) -> Unit,
 ) {
     val draft = remember { HabitDraft("", "build", "", EVERY_DAY, today) }
     var step by rememberSaveable { mutableIntStateOf(0) }
@@ -68,9 +81,9 @@ fun NewHabitSheet(
         steps = 3,
         onStep = { step = it },
         onDismiss = onDismiss,
-        nextEnabled = if (step == 0) draft.title.isNotBlank() else draft.mask != 0,
+        nextEnabled = if (step == 0) draft.title.isNotBlank() else draft.daysReady,
         finishLabel = "Start habit",
-        onFinish = { onCreate(draft.title.trim(), draft.kind, draft.cue.trim(), draft.mask, draft.startDate.toString()) },
+        onFinish = { onCreate(draft.title.trim(), draft.kind, draft.cue.trim(), draft.mask, draft.startDate.toString(), draft.interval) },
     ) { shown ->
         when (shown) {
             0 -> {
@@ -113,14 +126,17 @@ fun EditHabitSheet(
     habit: HabitEntity,
     today: LocalDate,
     onDismiss: () -> Unit,
-    onSave: (title: String, kind: String, cue: String, mask: Int, startDate: String) -> Unit,
+    onSave: (title: String, kind: String, cue: String, mask: Int, startDate: String, interval: Int?) -> Unit,
 ) {
-    val draft = remember(habit.id) { HabitDraft(habit.title, habit.kind, habit.cue, habit.daysMask, LocalDate.parse(habit.startDate)) }
+    val draft =
+        remember(
+            habit.id,
+        ) { HabitDraft(habit.title, habit.kind, habit.cue, habit.daysMask, LocalDate.parse(habit.startDate), habit.intervalDays) }
     EditSheet(
         title = "Edit habit",
         saveEnabled = draft.ready,
         onDismiss = onDismiss,
-        onSave = { onSave(draft.title.trim(), draft.kind, draft.cue.trim(), draft.mask, draft.startDate.toString()) },
+        onSave = { onSave(draft.title.trim(), draft.kind, draft.cue.trim(), draft.mask, draft.startDate.toString(), draft.interval) },
     ) {
         KindCards(draft)
         BigTitleField(draft.title, { draft.title = it.take(120) }, "Habit", autoFocus = false)
@@ -181,17 +197,28 @@ private fun CueField(draft: HabitDraft) {
 
 @Composable
 private fun DaysCards(draft: HabitDraft) {
-    val custom = draft.mask != EVERY_DAY && draft.mask != WEEKDAYS
+    val every = draft.interval
+    val custom = every == null && draft.mask != EVERY_DAY && draft.mask != WEEKDAYS
+    val onDays: (Int) -> Unit = { mask ->
+        draft.interval = null
+        draft.mask = mask
+    }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        FieldLabel("Days")
-        OptionCard(Icons.Rounded.WbSunny, "Every day", "The steadiest way to build it", draft.mask == EVERY_DAY, { draft.mask = EVERY_DAY })
-        OptionCard(Icons.Rounded.Weekend, "Weekdays", "Monday to Friday", draft.mask == WEEKDAYS, { draft.mask = WEEKDAYS })
+        FieldLabel("How often")
+        OptionCard(
+            Icons.Rounded.WbSunny,
+            "Every day",
+            "The steadiest way to build it",
+            every == null && draft.mask == EVERY_DAY,
+            { onDays(EVERY_DAY) },
+        )
+        OptionCard(Icons.Rounded.Weekend, "Weekdays", "Monday to Friday", every == null && draft.mask == WEEKDAYS, { onDays(WEEKDAYS) })
         OptionCard(
             Icons.Rounded.DateRange,
             "Chosen days",
             "Pick the days below",
             custom,
-            { if (!custom) draft.mask = 0b0010101 },
+            { if (!custom) onDays(0b0010101) },
         )
         Reveal(custom) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
@@ -211,6 +238,48 @@ private fun DaysCards(draft: HabitDraft) {
                 }
             }
         }
+        OptionCard(
+            Icons.Rounded.Repeat,
+            "Every few days",
+            "Like a haircut every 15 days",
+            every != null,
+            { if (every == null) draft.interval = 15 },
+        )
+        Reveal(every != null) {
+            IntervalPicker(every ?: 15) { draft.interval = it }
+        }
+    }
+}
+
+/** Quick spans plus a stepper; any day of each round counts, so early or late by a day is fine. */
+@Composable
+private fun IntervalPicker(
+    days: Int,
+    onChange: (Int) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(2, 3, 7, 10, 14, 15, 30).forEach { span ->
+                ChoicePill("$span days", selected = days == span, onClick = { onChange(span) })
+            }
+        }
+        InsetGroup {
+            CellRow(contentPadding = PaddingValues(start = 16.dp, end = 4.dp, top = 2.dp, bottom = 2.dp)) {
+                Text("Every $days days", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                IconButton(onClick = { onChange((days - 1).coerceIn(HABIT_INTERVALS)) }, enabled = days > HABIT_INTERVALS.first) {
+                    Icon(Icons.Rounded.Remove, contentDescription = "One day less", tint = MaterialTheme.colorScheme.primary)
+                }
+                IconButton(onClick = { onChange((days + 1).coerceIn(HABIT_INTERVALS)) }, enabled = days < HABIT_INTERVALS.last) {
+                    Icon(Icons.Rounded.Add, contentDescription = "One day more", tint = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+        Text(
+            "Do it any day within each $days-day round. Your streak counts rounds.",
+            style = MaterialTheme.typography.bodySmall,
+            color = Apple.colors.secondaryLabel,
+            modifier = Modifier.padding(start = 4.dp),
+        )
     }
 }
 
@@ -247,12 +316,7 @@ private fun planLines(
     draft: HabitDraft,
     today: LocalDate,
 ): List<String> {
-    val days =
-        when (draft.mask) {
-            EVERY_DAY -> "Every day"
-            WEEKDAYS -> "Weekdays"
-            else -> dayNames.filterIndexed { index, _ -> draft.mask and (1 shl index) != 0 }.joinToString(", ")
-        }
+    val days = habitScheduleLabel(draft.mask, draft.interval)
     val start =
         when (draft.startDate) {
             today -> "Starts today"

@@ -30,7 +30,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import com.cibi.task.data.HabitCheckin
 import com.cibi.task.data.HabitEntity
-import com.cibi.task.data.isHabitScheduled
+import com.cibi.task.data.isHabitDue
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -88,7 +88,7 @@ fun WeekDots(
     Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
         days.forEach { day ->
             val entry = checkins.firstOrNull { it.habitId == habit.id && it.checkinDate == day.toString() }
-            val scheduled = isHabitScheduled(habit, day)
+            val scheduled = isHabitDue(habit, checkins, day)
             val label =
                 day.format(DateTimeFormatter.ofPattern("EEEE")) +
                     when {

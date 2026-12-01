@@ -52,7 +52,7 @@ import com.cibi.task.data.ReviewSchedule
 import com.cibi.task.data.TaskEntity
 import com.cibi.task.data.WeeklyReviewRepository
 import com.cibi.task.data.habitProgress
-import com.cibi.task.data.isHabitScheduled
+import com.cibi.task.data.isHabitDue
 import com.cibi.task.data.weekStart
 import com.cibi.task.data.weeklySummary
 import kotlinx.coroutines.flow.Flow
@@ -100,7 +100,7 @@ fun ProgressScreen(
     val summaryFor: (LocalDate) -> DaySummary = { date ->
         val day = date.toString()
         val dayTasks = tasks.filter { it.plannedDate == day }
-        val dueHabits = activeHabits.filter { isHabitScheduled(it, date) }
+        val dueHabits = activeHabits.filter { isHabitDue(it, checkins, date) }
         DaySummary(
             tasksDone = dayTasks.count { it.isDone },
             tasksTotal = dayTasks.size,

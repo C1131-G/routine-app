@@ -40,6 +40,7 @@ fun habitStreak(
 ): Streak {
     val first = LocalDate.parse(habit.startDate)
     if (first > today) return Streak(0, 0)
+    if (habit.intervalDays != null) return roundStreak(habit, checkins, today)
     val entries = checkins.filter { it.habitId == habit.id }.associateBy { LocalDate.parse(it.checkinDate) }
     var day = first
     var run = 0
@@ -69,6 +70,35 @@ fun habitStreak(
     return Streak(current, best)
 }
 
+/**
+ * Streak for an every-N-days habit, counted in rounds. The round still running never breaks the
+ * streak; it adds one as soon as it is done.
+ */
+private fun roundStreak(
+    habit: HabitEntity,
+    checkins: List<HabitCheckin>,
+    today: LocalDate,
+): Streak {
+    val doneRounds =
+        checkins
+            .filter { it.habitId == habit.id && it.succeeded && LocalDate.parse(it.checkinDate) <= today }
+            .map { habitRoundIndex(habit, LocalDate.parse(it.checkinDate)) }
+            .filter { it >= 0 }
+            .toSet()
+    val last = habitRoundIndex(habit, today)
+    var run = 0
+    var best = 0
+    for (round in 0..last) {
+        if (round in doneRounds) {
+            run++
+            best = maxOf(best, run)
+        } else if (round < last) {
+            run = 0
+        }
+    }
+    return Streak(if (habit.archivedAt != null) 0 else run, best)
+}
+
 data class WeeklySummary(
     val plannedTasks: Int,
     val completedTasks: Int,
@@ -88,12 +118,12 @@ fun weeklySummary(
     val end = start.plusDays(6)
     val weekTasks = tasks.filter { it.plannedDate?.let { date -> LocalDate.parse(date) in start..end } == true }
     val days = (0L..6L).map { start.plusDays(it) }.filter { it <= through }
-    val scheduled = habits.sumOf { habit -> days.count { isHabitScheduled(habit, it) } }
+    val scheduled = habits.sumOf { habit -> days.count { isHabitDue(habit, checkins, it) } }
     val success =
         checkins.count { entry ->
             entry.succeeded &&
                 LocalDate.parse(entry.checkinDate) in start..end &&
-                habits.any { it.id == entry.habitId && isHabitScheduled(it, LocalDate.parse(entry.checkinDate)) }
+                habits.any { it.id == entry.habitId && isHabitDue(it, checkins, LocalDate.parse(entry.checkinDate)) }
         }
     return WeeklySummary(
         plannedTasks = weekTasks.size,

@@ -11,6 +11,7 @@ import com.cibi.task.data.MIGRATION_5_6
 import com.cibi.task.data.MIGRATION_6_7
 import com.cibi.task.data.MIGRATION_7_8
 import com.cibi.task.data.MIGRATION_8_9
+import com.cibi.task.data.MIGRATION_9_10
 import com.cibi.task.data.RoutineDatabase
 import com.cibi.task.data.TaskRepository
 import com.cibi.task.data.WeeklyReviewRepository
@@ -45,6 +46,7 @@ class RoutineApplication : Application() {
                 MIGRATION_6_7,
                 MIGRATION_7_8,
                 MIGRATION_8_9,
+                MIGRATION_9_10,
             ).build()
     }
 

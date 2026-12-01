@@ -297,10 +297,19 @@ class TaskRepository(
         }
     }
 
-    fun scheduleSync() {
+    /** Pushes local changes now, or as soon as there is a connection. */
+    fun scheduleSync() = enqueueSync(ExistingWorkPolicy.REPLACE)
+
+    /**
+     * Pulls the latest from the cloud while the app is open. It waits for a connection, and never
+     * cancels a sync already under way.
+     */
+    fun refresh() = enqueueSync(ExistingWorkPolicy.KEEP)
+
+    private fun enqueueSync(policy: ExistingWorkPolicy) {
         val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
         val request = OneTimeWorkRequestBuilder<TaskSyncWorker>().setConstraints(constraints).build()
-        WorkManager.getInstance(context).enqueueUniqueWork("routine-task-sync", ExistingWorkPolicy.REPLACE, request)
+        WorkManager.getInstance(context).enqueueUniqueWork("routine-task-sync", policy, request)
     }
 
     suspend fun sync(ownerId: String) =
@@ -324,15 +333,18 @@ class TaskRepository(
             }
 
             val localById = dao.all(ownerId).associateBy { it.id }
-            supabase
-                .from("tasks")
-                .select {
-                    filter { eq("user_id", ownerId) }
-                }.decodeList<RemoteTask>()
-                .forEach { remote ->
-                    val local = localById[remote.id]
-                    if (local == null || !local.pending) dao.upsert(remote.toLocal())
-                }
+            val remoteTasks =
+                supabase
+                    .from("tasks")
+                    .select {
+                        filter { eq("user_id", ownerId) }
+                    }.decodeList<RemoteTask>()
+            remoteTasks.forEach { remote ->
+                val local = localById[remote.id]
+                if (local == null || !local.pending) dao.upsert(remote.toLocal())
+            }
+            goneFromCloud(localById.values, remoteTasks.map { it.id }, { it.id }, { it.pending }, { it.lastSyncedAt })
+                .forEach { dao.deleteById(it.id) }
             reviews.pending(ownerId).forEach { local ->
                 supabase.from("daily_reviews").upsert(local.toRemote())
                 reviews.markSynced(local.id, local.updatedAt)

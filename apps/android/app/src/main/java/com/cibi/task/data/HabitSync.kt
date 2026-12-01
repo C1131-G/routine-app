@@ -32,14 +32,20 @@ class HabitSync(
                 }
             }
             val localHabits = habits.all(ownerId).associateBy { it.id }
-            supabase
-                .from("habits")
-                .select {
-                    filter { eq("user_id", ownerId) }
-                }.decodeList<RemoteHabit>()
-                .forEach { remote ->
-                    val local = localHabits[remote.id]
-                    if (local == null || !local.pending) habits.upsert(remote.toLocal())
+            val remoteHabitList =
+                supabase
+                    .from("habits")
+                    .select {
+                        filter { eq("user_id", ownerId) }
+                    }.decodeList<RemoteHabit>()
+            remoteHabitList.forEach { remote ->
+                val local = localHabits[remote.id]
+                if (local == null || !local.pending) habits.upsert(remote.toLocal())
+            }
+            goneFromCloud(localHabits.values, remoteHabitList.map { it.id }, { it.id }, { it.pending }, { it.lastSyncedAt })
+                .forEach {
+                    checkins.deleteForHabit(it.id)
+                    habits.delete(it.id)
                 }
 
             val remoteCheckins =
@@ -59,15 +65,18 @@ class HabitSync(
                 }
             }
             val localCheckins = checkins.all(ownerId).associateBy { it.id }
-            supabase
-                .from("habit_checkins")
-                .select {
-                    filter { eq("user_id", ownerId) }
-                }.decodeList<RemoteHabitCheckin>()
-                .forEach { remote ->
-                    val local = localCheckins[remote.id]
-                    if (local == null || !local.pending) checkins.upsert(remote.toLocal())
-                }
+            val remoteCheckinList =
+                supabase
+                    .from("habit_checkins")
+                    .select {
+                        filter { eq("user_id", ownerId) }
+                    }.decodeList<RemoteHabitCheckin>()
+            remoteCheckinList.forEach { remote ->
+                val local = localCheckins[remote.id]
+                if (local == null || !local.pending) checkins.upsert(remote.toLocal())
+            }
+            goneFromCloud(localCheckins.values, remoteCheckinList.map { it.id }, { it.id }, { it.pending }, { it.lastSyncedAt })
+                .forEach { checkins.deleteById(it.id) }
         }
 
     /** Deletes the habit and its check-ins from the cloud first, then from this phone. */

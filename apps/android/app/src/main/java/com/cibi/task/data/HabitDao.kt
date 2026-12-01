@@ -71,6 +71,9 @@ interface HabitCheckinDao {
         updatedAt: String,
     )
 
+    @Query("DELETE FROM habit_checkins WHERE id = :id")
+    suspend fun deleteById(id: String)
+
     @Query("DELETE FROM habit_checkins WHERE habitId = :habitId")
     suspend fun deleteForHabit(habitId: String)
 

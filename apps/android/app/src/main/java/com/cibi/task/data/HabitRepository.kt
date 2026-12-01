@@ -24,9 +24,11 @@ class HabitRepository(
         cue: String,
         daysMask: Int,
         startDate: String,
+        intervalDays: Int? = null,
     ) {
         val cleanTitle = title.trim().take(120)
         if (cleanTitle.isEmpty() || kind !in listOf("build", "quit") || daysMask !in 1..127) return
+        if (intervalDays != null && intervalDays !in HABIT_INTERVALS) return
         LocalDate.parse(startDate)
         habits.upsert(
             HabitEntity(
@@ -39,6 +41,7 @@ class HabitRepository(
                 startDate = startDate,
                 updatedAt = Instant.now().toString(),
                 pending = true,
+                intervalDays = intervalDays,
             ),
         )
         scheduleSync()
@@ -51,9 +54,11 @@ class HabitRepository(
         cue: String,
         daysMask: Int,
         startDate: String,
+        intervalDays: Int? = null,
     ) {
         val cleanTitle = title.trim().take(120)
         if (cleanTitle.isEmpty() || kind !in listOf("build", "quit") || daysMask !in 1..127) return
+        if (intervalDays != null && intervalDays !in HABIT_INTERVALS) return
         LocalDate.parse(startDate)
         habits.upsert(
             habit.copy(
@@ -62,6 +67,7 @@ class HabitRepository(
                 cue = cue.trim().take(240),
                 daysMask = daysMask,
                 startDate = startDate,
+                intervalDays = intervalDays,
                 updatedAt = Instant.now().toString(),
                 pending = true,
                 conflict = false,
