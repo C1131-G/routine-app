@@ -22,6 +22,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.work.WorkManager
 import com.cibi.task.data.ReviewReminders
 import com.cibi.task.data.TaskEntity
+import com.cibi.task.data.TaskStep
 import com.cibi.task.ui.RoutineScreen
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
@@ -152,6 +153,7 @@ class MainActivity : FragmentActivity() {
                 onUnlock = ::unlock,
                 onAddTask = ::addTask,
                 onEditTask = ::editTask,
+                onStepsChange = ::changeSteps,
                 onReviewDetail = ::reviewDetail,
                 onCompleteReview = ::completeReview,
                 onToggleTask = ::toggleTask,
@@ -227,9 +229,10 @@ class MainActivity : FragmentActivity() {
         time: String?,
         frequency: String,
         category: String,
+        steps: List<TaskStep>,
     ) {
         val user = ownerId ?: return
-        lifecycleScope.launch { app.tasks.add(user, title, day, time, frequency, category) }
+        lifecycleScope.launch { app.tasks.add(user, title, day, time, frequency, category, steps) }
     }
 
     private fun editTask(
@@ -239,8 +242,16 @@ class MainActivity : FragmentActivity() {
         time: String?,
         frequency: String,
         category: String,
+        steps: List<TaskStep>,
     ) {
-        lifecycleScope.launch { app.tasks.updateTask(task, title, day, time, frequency, category) }
+        lifecycleScope.launch { app.tasks.updateTask(task, title, day, time, frequency, category, steps) }
+    }
+
+    private fun changeSteps(
+        task: TaskEntity,
+        steps: List<TaskStep>,
+    ) {
+        lifecycleScope.launch { app.tasks.setSteps(task, steps) }
     }
 
     private fun deleteTask(task: TaskEntity) {

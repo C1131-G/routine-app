@@ -25,4 +25,6 @@ data class TaskEntity(
     val reviewNote: String? = null,
     /** "work" or "personal"; older tasks without one count as personal. */
     val category: String? = null,
+    /** JSON list of [TaskStep]; null when the task has no steps. */
+    val steps: String? = null,
 )

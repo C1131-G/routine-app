@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import com.cibi.task.data.DailyReview
 import com.cibi.task.data.HabitRepository
 import com.cibi.task.data.TaskEntity
+import com.cibi.task.data.TaskStep
 import com.cibi.task.data.WeeklyReviewRepository
 import kotlinx.coroutines.flow.Flow
 
@@ -57,8 +58,9 @@ fun AppHome(
     habits: HabitRepository,
     weeklyReviews: WeeklyReviewRepository,
     message: String?,
-    onAddTask: (String, String, String?, String, String) -> Unit,
-    onEditTask: (TaskEntity, String, String, String?, String, String) -> Unit,
+    onAddTask: (String, String, String?, String, String, List<TaskStep>) -> Unit,
+    onEditTask: (TaskEntity, String, String, String?, String, String, List<TaskStep>) -> Unit,
+    onStepsChange: (TaskEntity, List<TaskStep>) -> Unit,
     onReviewDetail: (TaskEntity, String, String) -> Unit,
     onCompleteReview: (String, String) -> Unit,
     onToggleTask: (TaskEntity) -> Unit,
@@ -112,6 +114,7 @@ fun AppHome(
                                         message,
                                         onAddTask,
                                         onEditTask,
+                                        onStepsChange,
                                         onReviewDetail,
                                         onCompleteReview,
                                         onToggleTask,

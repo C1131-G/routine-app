@@ -10,11 +10,13 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -146,8 +148,8 @@ class UiMeasurementsTest {
                     weeklyReviewRepository = weekly,
                     onSignIn = { _, _ -> },
                     onUnlock = {},
-                    onAddTask = { _, _, _, _, _ -> },
-                    onEditTask = { _, _, _, _, _, _ -> },
+                    onAddTask = { _, _, _, _, _, _ -> },
+                    onEditTask = { _, _, _, _, _, _, _ -> },
                     onReviewDetail = { task, reason, note ->
                         runBlocking {
                             database.tasks().upsert(task.copy(incompleteReason = reason, reviewNote = note))
@@ -170,6 +172,9 @@ class UiMeasurementsTest {
             capture(output, "sync-conflict")
             composeRule.onNodeWithText("Keep this phone's").performClick()
             composeRule.onAllNodes(hasText("Morning walk") and hasClickAction()).onFirst().performClick()
+            capture(output, "task-steps")
+            composeRule.onNodeWithText("Close").performClick()
+            composeRule.onAllNodes(hasText("Morning walk") and hasClickAction()).onFirst().performTouchInput { longClick() }
             capture(output, "task-edit")
             composeRule.onNodeWithText("Weekly").performScrollTo()
             capture(output, "task-edit-options")

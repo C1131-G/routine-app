@@ -4,11 +4,13 @@ package com.cibi.task.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,16 +18,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -34,6 +38,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -47,6 +52,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -177,8 +189,8 @@ fun HabitsScreen(
                     )
                 }
                 SectionHeader("Active")
-                InsetGroup {
-                    if (active.isEmpty()) {
+                if (active.isEmpty()) {
+                    InsetGroup {
                         CellRow {
                             Text(
                                 "No active habits yet. Tap + to start with one small action.",
@@ -187,8 +199,9 @@ fun HabitsScreen(
                             )
                         }
                     }
-                    active.forEachIndexed { index, habit ->
-                        if (index > 0) CellDivider()
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    active.forEach { habit ->
                         HabitListRow(
                             habit,
                             checkins,
@@ -204,9 +217,8 @@ fun HabitsScreen(
                 val archived = habits.filter { it.archivedAt != null }
                 if (archived.isNotEmpty()) {
                     SectionHeader("Archived")
-                    InsetGroup {
-                        archived.forEachIndexed { index, habit ->
-                            if (index > 0) CellDivider()
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        archived.forEach { habit ->
                             HabitListRow(
                                 habit,
                                 checkins,
@@ -319,75 +331,71 @@ private fun HabitListRow(
     val todayEntry = checkins.firstOrNull { it.habitId == habit.id && it.checkinDate == today.toString() }
     var noting by remember(habit.id) { mutableStateOf(false) }
     val quit = habit.kind == "quit"
+    val archived = habit.archivedAt != null
     val progress = remember(habit, checkins, today) { habitProgress(habit, checkins, today) }
+    val accent = habitAccent(habit.title)
     val (status, statusColor) =
         when {
-            habit.archivedAt != null -> "Archived" to Apple.colors.secondaryLabel
+            archived -> "Archived" to Apple.colors.secondaryLabel
             !scheduled -> "Rest day" to Apple.colors.secondaryLabel
             todayEntry == null -> "Not checked in" to Apple.colors.secondaryLabel
-            todayEntry.succeeded -> (if (quit) "Stayed away today" else "Done today") to Apple.colors.green
-            else -> (if (quit) "Slip recorded" else "Missed today") to Apple.colors.red
+            todayEntry.succeeded -> (if (quit) "Stayed away today" else "Done today") to accent
+            else -> (if (quit) "Slip recorded" else "Missed today") to Apple.colors.orange
         }
-    val canCheckIn = habit.archivedAt == null && scheduled
+    val canCheckIn = !archived && scheduled
     val done = todayEntry?.succeeded == true
     val notDone = todayEntry?.succeeded == false
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+    // Each habit is its own card in its own colour; tapping the card opens it.
+    Surface(
+        onClick = onOpen,
+        shape = Apple.cellShape,
+        color = Apple.colors.cell,
+        modifier = Modifier.fillMaxWidth().alpha(if (archived) 0.6f else 1f),
     ) {
-        // One tap on the circle checks in for today, exactly like finishing a task.
-        if (canCheckIn) {
-            CompletionCircle(
-                checked = done,
-                onCheckedChange = { if (!done) onCheckIn(true, "") },
-                tint = Apple.colors.green,
-                modifier = Modifier.semantics { contentDescription = if (quit) "Mark stayed away" else "Mark done" },
-            )
-        } else {
-            Spacer(Modifier.width(12.dp))
-        }
-        Column(
-            modifier =
-                Modifier
-                    .weight(1f)
-                    .heightIn(min = 48.dp)
-                    .clickable(onClickLabel = "Open habit", onClick = onOpen)
-                    .padding(start = 4.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Text(habit.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
-                if (habit.archivedAt == null) StreakFlame(progress.streak, size = 16.dp, style = MaterialTheme.typography.labelMedium)
-                // The status cross-fades when a check-in lands, so the change is noticed but calm.
-                AnimatedContent(
-                    targetState = status to statusColor,
-                    transitionSpec = { fadeIn(Apple.settle()).togetherWith(fadeOut(Apple.settle())) },
-                    label = "habitStatus",
-                ) { (text, color) ->
-                    Text(
-                        if (habit.archivedAt == null) "  ·  $text" else text,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = color,
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // The colour tile is the check-in: it fills with a tick when done today.
+                HabitCheckTile(
+                    done = done,
+                    enabled = canCheckIn,
+                    quit = quit,
+                    accent = accent,
+                    description = if (quit) "Mark stayed away" else "Mark done",
+                    onCheck = { if (!done) onCheckIn(true, "") },
+                )
+                Column(modifier = Modifier.weight(1f).padding(start = 12.dp, end = 8.dp)) {
+                    Text(habit.title, style = MaterialTheme.typography.titleMedium)
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+                        if (!archived) StreakFlame(progress.streak, size = 16.dp, style = MaterialTheme.typography.labelMedium)
+                        // The status cross-fades when a check-in lands, so the change is noticed but calm.
+                        AnimatedContent(
+                            targetState = status to statusColor,
+                            transitionSpec = { fadeIn(Apple.settle()).togetherWith(fadeOut(Apple.settle())) },
+                            label = "habitStatus",
+                        ) { (text, color) ->
+                            Text(if (!archived) "  ·  $text" else text, style = MaterialTheme.typography.labelMedium, color = color)
+                        }
+                    }
+                }
+                if (canCheckIn && !done) {
+                    NotDoneButton(
+                        selected = notDone,
+                        description = if (quit) "Mark slipped" else "Mark not done",
+                        onClick = {
+                            if (!notDone) onCheckIn(false, "")
+                            noting = true
+                        },
+                    )
+                } else {
+                    Icon(
+                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = Apple.colors.tertiaryLabel,
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             }
-        }
-        if (canCheckIn && !done) {
-            NotDoneButton(
-                selected = notDone,
-                description = if (quit) "Mark slipped" else "Mark not done",
-                onClick = {
-                    if (!notDone) onCheckIn(false, "")
-                    noting = true
-                },
-            )
-        } else {
-            Icon(
-                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = null,
-                tint = Apple.colors.tertiaryLabel,
-                modifier = Modifier.size(20.dp),
-            )
+            if (!archived) WeekDots(habit, checkins, today, accent)
         }
     }
     if (noting) {
@@ -403,6 +411,50 @@ private fun HabitListRow(
                 noting = false
             },
             onSkip = { noting = false },
+        )
+    }
+}
+
+/** The habit's colour tile as a check button: tinted with its icon, or filled with a tick once done. */
+@Composable
+private fun HabitCheckTile(
+    done: Boolean,
+    enabled: Boolean,
+    quit: Boolean,
+    accent: Color,
+    description: String,
+    onCheck: () -> Unit,
+) {
+    val haptics = LocalHapticFeedback.current
+    val pop = rememberPop(done)
+    val fill by animateColorAsState(if (done) accent else accent.copy(alpha = 0.16f), Apple.settle(), label = "tileFill")
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier =
+            Modifier
+                .size(48.dp)
+                .scale(pop)
+                .clip(RoundedCornerShape(15.dp))
+                .background(fill)
+                .toggleable(
+                    value = done,
+                    enabled = enabled,
+                    role = Role.Checkbox,
+                    onValueChange = {
+                        haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
+                        onCheck()
+                    },
+                ).semantics { contentDescription = description },
+    ) {
+        Icon(
+            when {
+                done -> Icons.Rounded.Check
+                quit -> Icons.Rounded.Block
+                else -> Icons.AutoMirrored.Rounded.TrendingUp
+            },
+            contentDescription = null,
+            tint = if (done) Color.White else accent,
+            modifier = Modifier.size(24.dp),
         )
     }
 }
