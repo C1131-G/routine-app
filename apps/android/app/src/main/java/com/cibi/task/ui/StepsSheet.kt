@@ -120,7 +120,7 @@ fun TaskStepsSheet(
                         CompletionCircle(
                             checked = step.done,
                             onCheckedChange = { checked ->
-                                steps = steps.map { if (it === step) it.copy(done = checked) else it }
+                                steps = steps.map { if (it === step) it.copy(done = checked, notDone = false) else it }
                                 onChange(steps)
                                 // Unticking within the pause cancels the auto-close.
                                 finishedHere = steps.all { it.done }
@@ -131,12 +131,31 @@ fun TaskStepsSheet(
                         // Tap the words to edit them; the grip on the right drags the step.
                         EditableStepText(
                             text = step.text,
-                            done = step.done,
+                            done = step.done || step.notDone,
                             onChange = { text ->
                                 steps = steps.editStep(step, text)
                                 onChange(steps)
                             },
                             modifier = Modifier.weight(1f).padding(start = 4.dp),
+                        )
+                        // Right: not done, as on a task. Tap again to clear it.
+                        NotDoneButton(
+                            selected = step.notDone,
+                            description = "Mark ${step.text} not done",
+                            onClick = {
+                                steps =
+                                    steps.map {
+                                        if (it ===
+                                            step
+                                        ) {
+                                            (if (step.notDone) it.reset() else it.copy(done = false, notDone = true))
+                                        } else {
+                                            it
+                                        }
+                                    }
+                                finishedHere = false
+                                onChange(steps)
+                            },
                         )
                         DragGrip(handle, "Reorder ${step.text}")
                     }
@@ -147,16 +166,9 @@ fun TaskStepsSheet(
                     onChange(steps)
                 })
             }
-            if (done > 0) {
-                InsetGroup {
-                    ActionCell("Mark all steps undone", onClick = {
-                        finishedHere = false
-                        steps = steps.map { it.copy(done = false) }
-                        onChange(steps)
-                    })
-                }
-            }
-            SectionFooter("Tap a tick to mark a step undone. Tap a step's words to edit them, or drag the grip to reorder.")
+            SectionFooter(
+                "Tick a step when it's done or tap the cross when it isn't; tap either again to undo. Tap a step's words to edit it.",
+            )
             Spacer(Modifier.height(8.dp))
         }
     }

@@ -21,6 +21,8 @@ data class HabitEntity(
     val pending: Boolean = false,
     val conflict: Boolean = false,
     val lastSyncedAt: String? = null,
+    /** Position the person dragged the habit to; null keeps the newest-first order. */
+    val sortOrder: Int? = null,
 )
 
 @Serializable
@@ -34,8 +36,10 @@ data class RemoteHabit(
     @SerialName("start_date") val startDate: String,
     @EncodeDefault(EncodeDefault.Mode.ALWAYS) @SerialName("archived_at") val archivedAt: String? = null,
     @SerialName("updated_at") val updatedAt: String,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS) @SerialName("sort_order") val sortOrder: Int? = null,
 )
 
-fun HabitEntity.toRemote() = RemoteHabit(id, ownerId, title, kind, cue, daysMask, startDate, archivedAt, updatedAt)
+fun HabitEntity.toRemote() = RemoteHabit(id, ownerId, title, kind, cue, daysMask, startDate, archivedAt, updatedAt, sortOrder)
 
-fun RemoteHabit.toLocal() = HabitEntity(id, ownerId, title, kind, cue, daysMask, startDate, archivedAt, updatedAt, lastSyncedAt = updatedAt)
+fun RemoteHabit.toLocal() =
+    HabitEntity(id, ownerId, title, kind, cue, daysMask, startDate, archivedAt, updatedAt, lastSyncedAt = updatedAt, sortOrder = sortOrder)

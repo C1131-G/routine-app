@@ -24,4 +24,16 @@ class TaskStepsTest {
         assertEquals(emptyList<TaskStep>(), task("not json").stepList())
         assertEquals(emptyList<TaskStep>(), task(null).stepList())
     }
+
+    @Test
+    fun notDoneStepsRoundTripAndResetToOpen() {
+        val steps = listOf(TaskStep("Pump the tyres", notDone = true))
+        assertEquals(steps, task(encodeSteps(steps)).stepList())
+        assertEquals(TaskStep("Pump the tyres"), steps.single().reset())
+    }
+
+    @Test
+    fun stepsWithUnknownFieldsStillRead() {
+        assertEquals(listOf(TaskStep("Wash")), task("""[{"text":"Wash","later":true}]""").stepList())
+    }
 }

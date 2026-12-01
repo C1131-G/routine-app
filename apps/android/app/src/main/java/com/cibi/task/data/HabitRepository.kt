@@ -85,6 +85,15 @@ class HabitRepository(
         scheduleSync()
     }
 
+    /** Saves the order the person dragged their habits into, top to bottom. */
+    suspend fun reorder(ordered: List<HabitEntity>) {
+        val stamp = Instant.now().toString()
+        ordered.forEachIndexed { index, habit ->
+            if (habit.sortOrder != index) habits.upsert(habit.copy(sortOrder = index, updatedAt = stamp, pending = true, conflict = false))
+        }
+        scheduleSync()
+    }
+
     /** Needs a connection: the cloud copy is removed too, so it can't sync back. */
     suspend fun delete(habit: HabitEntity) = syncEngine.deleteHabit(habit)
 
