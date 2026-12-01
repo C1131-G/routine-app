@@ -36,10 +36,6 @@ private const val EVERY_DAY = 0b1111111
 private const val WEEKDAYS = 0b0011111
 private val dayNames = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
-// A cue is an existing moment the habit hangs on. Plans phrased "after X, I will Y"
-// (implementation intentions) are followed through more reliably than a bare goal.
-private val cueIdeas = listOf("After breakfast", "After I brush my teeth", "When I get home", "Before bed", "After lunch")
-
 @Stable
 class HabitDraft(
     title: String,
@@ -180,7 +176,6 @@ private fun CueField(draft: HabitDraft) {
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
         )
-        QuickChips(cueIdeas, draft.cue) { draft.cue = it }
     }
 }
 

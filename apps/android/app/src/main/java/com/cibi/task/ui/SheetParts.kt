@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -308,18 +307,6 @@ fun OptionCard(
             }
             if (selected) Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
         }
-    }
-}
-
-/** Small tappable suggestions that fill a field in one tap. */
-@Composable
-fun QuickChips(
-    options: List<String>,
-    selected: String?,
-    onPick: (String) -> Unit,
-) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        options.forEach { option -> ChoicePill(option, selected = option == selected, onClick = { onPick(option) }) }
     }
 }
 
