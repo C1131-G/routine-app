@@ -3,6 +3,7 @@
 
 package com.cibi.task.ui
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,8 +11,12 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -29,6 +34,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -38,6 +44,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
@@ -51,14 +58,12 @@ import com.cibi.task.data.repeatLabel
 import com.cibi.task.data.stepList
 import com.cibi.task.data.weeklyDaysMask
 import com.cibi.task.data.weeklyFrequency
+import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
 private val weekdayNames = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-
-/** Common times as one-tap picks; anything else goes through the clock. */
-private val quickTimes = listOf("Morning" to LocalTime.of(9, 0), "Afternoon" to LocalTime.of(14, 0), "Evening" to LocalTime.of(19, 0))
 
 /** Everything a task form edits, in one place, so the steps and the edit page share it. */
 @Stable
@@ -214,14 +219,38 @@ private fun StepsEditor(draft: TaskDraft) {
 }
 
 /** One line to type a step; Enter or + adds it and clears the line for the next one. */
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun StepInput(onAdd: (String) -> Unit) {
     var text by remember { mutableStateOf("") }
+    var focused by remember { mutableStateOf(false) }
+    var added by remember { mutableIntStateOf(0) }
+    val bring = remember { BringIntoViewRequester() }
+    val keyboardOpen = WindowInsets.isImeVisible
+    // Keep this line in view: once the keyboard has finished opening, and again after each new
+    // step pushes it down. A short wait lets the new layout settle before scrolling.
+    LaunchedEffect(focused, keyboardOpen, added) {
+        if (focused) {
+            delay(120)
+            bring.bringIntoView()
+        }
+    }
     val add = {
-        if (text.isNotBlank()) onAdd(text.trim())
+        if (text.isNotBlank()) {
+            onAdd(text.trim())
+            added++
+        }
         text = ""
     }
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp)) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .bringIntoViewRequester(bring)
+                .onFocusEvent { focused = it.isFocused }
+                .padding(start = 16.dp, end = 4.dp),
+    ) {
         BasicTextField(
             value = text,
             onValueChange = { text = it.take(240) },
@@ -287,21 +316,13 @@ private fun DayCards(
 @Composable
 private fun TimePicks(draft: TaskDraft) {
     val context = LocalContext.current
-    val custom = draft.time != null && quickTimes.none { it.second == draft.time }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FieldLabel("Time")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             ChoicePill("Anytime", selected = draft.time == null, onClick = { draft.time = null })
-            quickTimes.forEach { (label, time) ->
-                ChoicePill(
-                    "$label ${time.format(DateTimeFormatter.ofPattern("HH:mm"))}",
-                    selected = draft.time == time,
-                    onClick = { draft.time = time },
-                )
-            }
             ChoicePill(
-                if (custom) requireNotNull(draft.time).format(DateTimeFormatter.ofPattern("HH:mm")) else "Other time",
-                selected = custom,
+                draft.time?.format(DateTimeFormatter.ofPattern("HH:mm")) ?: "Custom time",
+                selected = draft.time != null,
                 onClick = { showTimePicker(context, draft.time) { draft.time = it } },
             )
         }
