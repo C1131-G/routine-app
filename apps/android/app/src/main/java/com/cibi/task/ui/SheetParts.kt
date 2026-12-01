@@ -275,8 +275,8 @@ fun OptionCard(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    tint: Color = MaterialTheme.colorScheme.primary,
 ) {
+    val tint = MaterialTheme.colorScheme.primary
     val haptics = LocalHapticFeedback.current
     val outline by animateColorAsState(if (selected) tint else Color.Transparent, Apple.settle(), label = "optionOutline")
     Surface(
