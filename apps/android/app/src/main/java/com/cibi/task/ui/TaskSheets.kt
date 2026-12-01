@@ -1,36 +1,28 @@
 @file:Suppress("ktlint:standard:function-naming")
-@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@file:OptIn(ExperimentalLayoutApi::class)
 
 package com.cibi.task.ui
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.DateRange
+import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.material.icons.rounded.WbTwilight
+import androidx.compose.material.icons.rounded.Work
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -38,14 +30,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.cibi.task.data.TaskEntity
 import com.cibi.task.data.categoryOrPersonal
@@ -57,8 +44,10 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
-private val repeatChoices = listOf("once" to "Once", "daily" to "Daily", "weekly" to "Weekly")
 private val weekdayNames = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+
+/** Common times as one-tap picks; anything else goes through the clock. */
+private val quickTimes = listOf("Morning" to LocalTime.of(9, 0), "Afternoon" to LocalTime.of(14, 0), "Evening" to LocalTime.of(19, 0))
 
 /** Everything a task form edits, in one place, so the steps and the edit page share it. */
 @Stable
@@ -88,10 +77,7 @@ class TaskDraft(
     val repeatReady: Boolean get() = repeat != "weekly" || weekMask != 0
 }
 
-/**
- * New task in three short steps: what, when, and whether it repeats. One question per step
- * keeps the sheet calm; a progress bar and Back make the path clear.
- */
+/** New task in three short steps: what, when, and whether it repeats. */
 @Composable
 fun NewTaskSheet(
     day: LocalDate,
@@ -100,56 +86,36 @@ fun NewTaskSheet(
     onDismiss: () -> Unit,
     onAdd: (title: String, day: String, time: String?, frequency: String, category: String) -> Unit,
 ) {
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val draft = remember { TaskDraft("", category, day, null, "once") }
     var step by rememberSaveable { mutableIntStateOf(0) }
-    val steps = 3
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = Apple.colors.groupedBackground) {
-        Column(modifier = Modifier.fillMaxWidth().imePadding().padding(horizontal = Apple.gutter)) {
-            SheetHeader(
-                leading = if (step == 0) "Cancel" else "Back",
-                onLeading = { if (step == 0) onDismiss() else step-- },
-                title = "New task",
-                trailing = "${step + 1} of $steps",
-            )
-            StepBar(step, steps)
-            Spacer(Modifier.height(20.dp))
-            AnimatedContent(
-                targetState = step,
-                transitionSpec = { slideAlong(forward = targetState > initialState) },
-                label = "newTaskStep",
-            ) { shown ->
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    when (shown) {
-                        0 -> {
-                            StepTitle("What do you want to do?")
-                            NameSection(draft, autoFocus = true, onDone = { if (draft.nameReady) step = 1 })
-                        }
-                        1 -> {
-                            StepTitle("When?")
-                            WhenSection(draft, today)
-                        }
-                        else -> {
-                            StepTitle("Does it repeat?")
-                            RepeatSection(draft)
-                            Summary(draft, today)
-                        }
-                    }
-                }
+    StepSheet(
+        title = "New task",
+        step = step,
+        steps = 3,
+        onStep = { step = it },
+        onDismiss = onDismiss,
+        nextEnabled = if (step == 0) draft.nameReady else draft.repeatReady,
+        finishLabel = "Add to plan",
+        onFinish = { onAdd(draft.title.trim(), draft.date.toString(), draft.time?.toString(), draft.frequency, draft.category) },
+    ) { shown ->
+        when (shown) {
+            0 -> {
+                StepQuestion("What do you want to do?")
+                BigTitleField(draft.title, { draft.title = it.take(240) }, "Call the dentist", autoFocus = true, onDone = {
+                    if (draft.nameReady) step = 1
+                })
+                CategoryCards(draft)
             }
-            Spacer(Modifier.height(24.dp))
-            PrimaryButton(
-                onClick = {
-                    if (step < steps - 1) {
-                        step++
-                    } else {
-                        onAdd(draft.title.trim(), draft.date.toString(), draft.time?.toString(), draft.frequency, draft.category)
-                    }
-                },
-                enabled = if (step == 0) draft.nameReady else draft.repeatReady,
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text(if (step < steps - 1) "Next" else "Add to plan") }
-            Spacer(Modifier.height(24.dp))
+            1 -> {
+                StepQuestion("When?", "Pick a day, and a time if it matters.")
+                DayCards(draft, today)
+                TimePicks(draft)
+            }
+            else -> {
+                StepQuestion("Does it repeat?")
+                RepeatCards(draft)
+                SummaryCard(draft.title.trim(), listOf(taskSummary(draft, today)))
+            }
         }
     }
 }
@@ -163,7 +129,6 @@ fun EditTaskSheet(
     onSave: (title: String, day: String, time: String?, frequency: String, category: String) -> Unit,
     onDelete: () -> Unit,
 ) {
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val draft =
         remember(task.id) {
             TaskDraft(
@@ -174,164 +139,116 @@ fun EditTaskSheet(
                 task.frequency,
             )
         }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = Apple.colors.groupedBackground) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .imePadding()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = Apple.gutter),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            SheetHeader(
-                leading = "Cancel",
-                onLeading = onDismiss,
-                title = "Edit task",
-                trailing = "Save",
-                trailingEnabled = draft.nameReady && draft.repeatReady,
-                onTrailing = {
-                    onSave(draft.title.trim(), draft.date.toString(), draft.time?.toString(), draft.frequency, draft.category)
-                },
-            )
-            NameSection(draft, autoFocus = false, onDone = {})
-            WhenSection(draft, today)
-            RepeatSection(draft)
-            TextButton(onClick = onDelete, modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    if (task.frequency == "once") "Delete task" else "Delete and stop repeating",
-                    color = Apple.colors.red,
-                    fontWeight = FontWeight.Normal,
-                )
-            }
-            Spacer(Modifier.height(16.dp))
-        }
-    }
-}
-
-/** iOS sheet header: a text action on each side and the title in the middle. */
-@Composable
-private fun SheetHeader(
-    leading: String,
-    onLeading: () -> Unit,
-    title: String,
-    trailing: String,
-    trailingEnabled: Boolean = true,
-    onTrailing: (() -> Unit)? = null,
-) {
-    Box(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-        TextButton(onClick = onLeading, modifier = Modifier.align(Alignment.CenterStart)) {
-            Text(leading, fontWeight = FontWeight.Normal)
-        }
-        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.align(Alignment.Center))
-        if (onTrailing != null) {
-            TextButton(onClick = onTrailing, enabled = trailingEnabled, modifier = Modifier.align(Alignment.CenterEnd)) {
-                Text(trailing, fontWeight = FontWeight.SemiBold)
-            }
-        } else {
+    EditSheet(
+        title = "Edit task",
+        saveEnabled = draft.nameReady && draft.repeatReady,
+        onDismiss = onDismiss,
+        onSave = { onSave(draft.title.trim(), draft.date.toString(), draft.time?.toString(), draft.frequency, draft.category) },
+    ) {
+        BigTitleField(draft.title, { draft.title = it.take(240) }, "Task", autoFocus = false)
+        CategoryCards(draft)
+        FieldLabel("Day")
+        DayCards(draft, today)
+        TimePicks(draft)
+        FieldLabel("Repeat")
+        RepeatCards(draft)
+        TextButton(onClick = onDelete, modifier = Modifier.fillMaxWidth()) {
             Text(
-                trailing,
-                style = MaterialTheme.typography.bodyMedium,
-                color = Apple.colors.secondaryLabel,
-                modifier = Modifier.align(Alignment.CenterEnd).padding(end = 8.dp),
-            )
-        }
-    }
-}
-
-/** Three short capsules that fill as the steps are done. */
-@Composable
-private fun StepBar(
-    step: Int,
-    steps: Int,
-) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-        repeat(steps) { index ->
-            val fill by animateColorAsState(
-                if (index <= step) MaterialTheme.colorScheme.primary else Apple.colors.fill,
-                Apple.settle(),
-                label = "stepFill",
-            )
-            Box(
-                Modifier
-                    .weight(1f)
-                    .height(4.dp)
-                    .clip(CircleShape)
-                    .background(fill),
+                if (task.frequency == "once") "Delete task" else "Delete and stop repeating",
+                color = Apple.colors.red,
+                fontWeight = FontWeight.Normal,
             )
         }
     }
 }
 
 @Composable
-private fun StepTitle(text: String) {
-    Text(text, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-}
-
-@Composable
-private fun NameSection(
-    draft: TaskDraft,
-    autoFocus: Boolean,
-    onDone: () -> Unit,
-) {
-    val focus = remember { FocusRequester() }
-    if (autoFocus) LaunchedEffect(Unit) { focus.requestFocus() }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        AppleTextField(
-            draft.title,
-            { draft.title = it.take(240) },
-            label = { Text("Task") },
-            modifier = Modifier.fillMaxWidth().focusRequester(focus),
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
-            keyboardActions = KeyboardActions(onNext = { onDone() }),
+private fun CategoryCards(draft: TaskDraft) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+        OptionCard(
+            Icons.Rounded.Person,
+            "Personal",
+            "Life and home",
+            selected = draft.category != "work",
+            onClick = { draft.category = "personal" },
+            modifier = Modifier.weight(1f),
         )
-        SegmentedControl(
-            options = listOf("Personal", "Work"),
-            selectedIndex = if (draft.category == "work") 1 else 0,
-            onSelect = { draft.category = if (it == 1) "work" else "personal" },
+        OptionCard(
+            Icons.Rounded.Work,
+            "Work",
+            "Job and projects",
+            selected = draft.category == "work",
+            onClick = { draft.category = "work" },
+            modifier = Modifier.weight(1f),
         )
     }
 }
 
 @Composable
-private fun WhenSection(
+private fun DayCards(
     draft: TaskDraft,
     today: LocalDate,
 ) {
+    val context = LocalContext.current
+    val format = DateTimeFormatter.ofPattern("EEE, d MMM")
+    val other = draft.date != today && draft.date != today.plusDays(1)
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        OptionCard(Icons.Rounded.WbSunny, "Today", today.format(format), draft.date == today, { draft.changeDate(today) })
+        OptionCard(
+            Icons.Rounded.WbTwilight,
+            "Tomorrow",
+            today.plusDays(1).format(format),
+            draft.date == today.plusDays(1),
+            { draft.changeDate(today.plusDays(1)) },
+        )
+        OptionCard(
+            Icons.Rounded.CalendarMonth,
+            "Another day",
+            if (other) draft.date.format(format) else "Pick a date",
+            other,
+            { showDatePicker(context, draft.date) { draft.changeDate(it) } },
+        )
+    }
+}
+
+@Composable
+private fun TimePicks(draft: TaskDraft) {
+    val context = LocalContext.current
+    val custom = draft.time != null && quickTimes.none { it.second == draft.time }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        FieldLabel("Day")
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ChoicePill("Today", selected = draft.date == today, onClick = { draft.changeDate(today) })
-            ChoicePill("Tomorrow", selected = draft.date == today.plusDays(1), onClick = { draft.changeDate(today.plusDays(1)) })
-            val other = draft.date != today && draft.date != today.plusDays(1)
-            CalendarPickerButton(
-                date = draft.date,
-                onDateSelected = { draft.changeDate(it) },
-                label = if (other) draft.date.format(DateTimeFormatter.ofPattern("EEE, d MMM")) else "Pick a date",
-            )
-        }
-        Spacer(Modifier.height(8.dp))
         FieldLabel("Time")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             ChoicePill("Anytime", selected = draft.time == null, onClick = { draft.time = null })
-            ClockPickerButton(time = draft.time, onTimeSelected = { draft.time = it })
+            quickTimes.forEach { (label, time) ->
+                ChoicePill(
+                    "$label ${time.format(DateTimeFormatter.ofPattern("HH:mm"))}",
+                    selected = draft.time == time,
+                    onClick = { draft.time = time },
+                )
+            }
+            ChoicePill(
+                if (custom) requireNotNull(draft.time).format(DateTimeFormatter.ofPattern("HH:mm")) else "Other time",
+                selected = custom,
+                onClick = { showTimePicker(context, draft.time) { draft.time = it } },
+            )
         }
     }
 }
 
 @Composable
-private fun RepeatSection(draft: TaskDraft) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        FieldLabel("Repeat")
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            repeatChoices.forEach { (choice, label) ->
-                ChoicePill(text = label, selected = draft.repeat == choice, onClick = { draft.repeat = choice })
-            }
-        }
+private fun RepeatCards(draft: TaskDraft) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        OptionCard(Icons.Rounded.Event, "Once", "Just this day", draft.repeat == "once", { draft.repeat = "once" })
+        OptionCard(Icons.Rounded.Repeat, "Every day", "Comes back each morning", draft.repeat == "daily", { draft.repeat = "daily" })
+        OptionCard(
+            Icons.Rounded.DateRange,
+            "Weekly",
+            "On the days you choose",
+            draft.repeat == "weekly",
+            { draft.repeat = "weekly" },
+        )
         Reveal(draft.repeat == "weekly") {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-                FieldLabel("On")
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     weekdayNames.forEachIndexed { index, name ->
                         val bit = 1 shl index
@@ -358,31 +275,20 @@ private fun RepeatSection(draft: TaskDraft) {
     }
 }
 
-/** The finished task in one card, so the last step confirms exactly what will be added. */
-@Composable
-private fun Summary(
+private fun taskSummary(
     draft: TaskDraft,
     today: LocalDate,
-) {
+): String {
     val day =
         when (draft.date) {
             today -> "Today"
             today.plusDays(1) -> "Tomorrow"
             else -> draft.date.format(DateTimeFormatter.ofPattern("EEE, d MMM"))
         }
-    InsetGroup {
-        Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(draft.title.trim(), style = MaterialTheme.typography.titleMedium)
-            Text(
-                listOfNotNull(
-                    if (draft.category == "work") "Work" else "Personal",
-                    day,
-                    draft.time?.format(DateTimeFormatter.ofPattern("HH:mm")) ?: "Anytime",
-                    repeatLabel(draft.frequency, draft.date) ?: "Once",
-                ).joinToString(" · "),
-                style = MaterialTheme.typography.bodyMedium,
-                color = Apple.colors.secondaryLabel,
-            )
-        }
-    }
+    return listOfNotNull(
+        if (draft.category == "work") "Work" else "Personal",
+        day,
+        draft.time?.format(DateTimeFormatter.ofPattern("HH:mm")) ?: "Anytime",
+        repeatLabel(draft.frequency, draft.date) ?: "Once",
+    ).joinToString(" · ")
 }

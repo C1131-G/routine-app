@@ -159,7 +159,7 @@ class MainActivity : FragmentActivity() {
                 onDeleteTask = ::deleteTask,
                 onSync = { app.tasks.scheduleSync() },
                 onSignOut = ::signOut,
-                onExport = { exportResult.launch("routine-${LocalDate.now()}.json") },
+                onExport = { exportResult.launch("crou-${LocalDate.now()}.json") },
                 onDeleteData = ::deleteData,
             )
         }
@@ -334,7 +334,7 @@ class MainActivity : FragmentActivity() {
                 client.auth.signOut()
                 preferences.edit().clear().apply()
                 ownerId = null
-                message = "Your Routine data was deleted."
+                message = "Your Crou data was deleted."
             } catch (_: Exception) {
                 message =
                     when {
@@ -380,7 +380,7 @@ class MainActivity : FragmentActivity() {
             val builder =
                 BiometricPrompt.PromptInfo
                     .Builder()
-                    .setTitle("Unlock Routine")
+                    .setTitle("Unlock Crou")
                     .setAllowedAuthenticators(allowed)
             if (Build.VERSION.SDK_INT < 30) builder.setNegativeButtonText("Use screen lock")
             prompt.authenticate(builder.build())
@@ -391,9 +391,9 @@ class MainActivity : FragmentActivity() {
 
     private fun useDeviceCredential() {
         val keyguard = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
-        val intent = keyguard.createConfirmDeviceCredentialIntent("Unlock Routine", "Confirm your phone screen lock")
+        val intent = keyguard.createConfirmDeviceCredentialIntent("Unlock Crou", "Confirm your phone screen lock")
         if (intent == null) {
-            message = "Set a screen lock on your phone to unlock Routine."
+            message = "Set a screen lock on your phone to unlock Crou."
             unlockRetryAvailable = true
         } else {
             credentialResult.launch(intent)

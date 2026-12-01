@@ -19,8 +19,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -330,12 +328,11 @@ private fun TaskRow(
     )
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp)) {
-            // The circle shows the outcome (empty, green check, orange cross); tapping it marks done.
+            // Left: done (green tick). Right: not done (cross). Each side has one meaning.
             CompletionCircle(
-                checked = task.isDone || notDone,
+                checked = task.isDone,
                 onCheckedChange = { onToggle(task) },
-                tint = if (notDone) Apple.colors.orange else Apple.colors.green,
-                mark = if (notDone) Icons.Rounded.Close else Icons.Rounded.Check,
+                tint = Apple.colors.green,
                 modifier = Modifier.semantics { contentDescription = "Mark done" },
             )
             Column(

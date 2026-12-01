@@ -2,8 +2,6 @@
 
 package com.cibi.task.ui
 
-import android.app.DatePickerDialog
-import android.app.TimePickerDialog
 import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -21,7 +19,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import java.time.LocalTime
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 @Composable
@@ -34,24 +31,7 @@ fun CalendarPickerButton(
 ) {
     val context = LocalContext.current
     TintedButton(
-        onClick = {
-            DatePickerDialog(
-                context,
-                android.R.style.Theme_DeviceDefault_Dialog_Alert,
-                { _, year, month, day -> onDateSelected(LocalDate.of(year, month + 1, day)) },
-                date.year,
-                date.monthValue - 1,
-                date.dayOfMonth,
-            ).apply {
-                if (maxDate != null) {
-                    datePicker.maxDate = maxDate
-                        .plusDays(1)
-                        .atStartOfDay(ZoneId.systemDefault())
-                        .toInstant()
-                        .toEpochMilli() - 1
-                }
-            }.show()
-        },
+        onClick = { showDatePicker(context, date, maxDate, onDateSelected) },
         modifier = modifier,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -71,17 +51,7 @@ fun ClockPickerButton(
     val is24Hour = DateFormat.is24HourFormat(context)
     val displayFormat = DateTimeFormatter.ofPattern(if (is24Hour) "HH:mm" else "h:mm a")
     TintedButton(
-        onClick = {
-            val initial = time ?: LocalTime.now()
-            TimePickerDialog(
-                context,
-                android.R.style.Theme_DeviceDefault_Dialog_Alert,
-                { _, hour, minute -> onTimeSelected(LocalTime.of(hour, minute)) },
-                initial.hour,
-                initial.minute,
-                is24Hour,
-            ).show()
-        },
+        onClick = { showTimePicker(context, time, onTimeSelected) },
         modifier = modifier,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
