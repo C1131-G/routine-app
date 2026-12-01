@@ -8,6 +8,7 @@ import com.cibi.task.data.MIGRATION_2_3
 import com.cibi.task.data.MIGRATION_3_4
 import com.cibi.task.data.MIGRATION_4_5
 import com.cibi.task.data.MIGRATION_5_6
+import com.cibi.task.data.MIGRATION_6_7
 import com.cibi.task.data.RoutineDatabase
 import com.cibi.task.data.TaskRepository
 import com.cibi.task.data.WeeklyReviewRepository
@@ -33,7 +34,7 @@ class RoutineApplication : Application() {
     private val database by lazy {
         Room
             .databaseBuilder(this, RoutineDatabase::class.java, "routine.db")
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
             .build()
     }
 

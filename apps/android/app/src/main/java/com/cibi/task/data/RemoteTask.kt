@@ -19,6 +19,7 @@ data class RemoteTask(
     @EncodeDefault(EncodeDefault.Mode.ALWAYS) @SerialName("incomplete_reason") val incompleteReason: String? = null,
     @EncodeDefault(EncodeDefault.Mode.ALWAYS) @SerialName("review_note") val reviewNote: String? = null,
     @EncodeDefault(EncodeDefault.Mode.ALWAYS) val category: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS) val steps: String? = null,
 )
 
 fun TaskEntity.toRemote() =
@@ -36,6 +37,7 @@ fun TaskEntity.toRemote() =
         incompleteReason,
         reviewNote,
         category,
+        steps,
     )
 
 fun RemoteTask.toLocal() =
@@ -54,4 +56,5 @@ fun RemoteTask.toLocal() =
         incompleteReason = incompleteReason,
         reviewNote = reviewNote,
         category = category,
+        steps = steps,
     )

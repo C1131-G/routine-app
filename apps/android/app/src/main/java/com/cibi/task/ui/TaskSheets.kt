@@ -4,14 +4,21 @@
 package com.cibi.task.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AddCircle
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Person
@@ -19,6 +26,8 @@ import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.WbTwilight
 import androidx.compose.material.icons.rounded.Work
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,13 +38,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.cibi.task.data.TaskEntity
+import com.cibi.task.data.TaskStep
 import com.cibi.task.data.categoryOrPersonal
 import com.cibi.task.data.dayBit
 import com.cibi.task.data.repeatLabel
+import com.cibi.task.data.stepList
 import com.cibi.task.data.weeklyDaysMask
 import com.cibi.task.data.weeklyFrequency
 import java.time.LocalDate
@@ -55,7 +70,9 @@ class TaskDraft(
     date: LocalDate,
     time: LocalTime?,
     frequency: String,
+    steps: List<TaskStep> = emptyList(),
 ) {
+    var steps by mutableStateOf(steps)
     var title by mutableStateOf(title)
     var category by mutableStateOf(category)
     var date by mutableStateOf(date)
@@ -82,7 +99,7 @@ fun NewTaskSheet(
     today: LocalDate,
     category: String,
     onDismiss: () -> Unit,
-    onAdd: (title: String, day: String, time: String?, frequency: String, category: String) -> Unit,
+    onAdd: (title: String, day: String, time: String?, frequency: String, category: String, steps: List<TaskStep>) -> Unit,
 ) {
     val draft = remember { TaskDraft("", category, day, null, "once") }
     var step by rememberSaveable { mutableIntStateOf(0) }
@@ -94,7 +111,16 @@ fun NewTaskSheet(
         onDismiss = onDismiss,
         nextEnabled = if (step == 0) draft.nameReady else draft.repeatReady,
         finishLabel = "Add to plan",
-        onFinish = { onAdd(draft.title.trim(), draft.date.toString(), draft.time?.toString(), draft.frequency, draft.category) },
+        onFinish = {
+            onAdd(
+                draft.title.trim(),
+                draft.date.toString(),
+                draft.time?.toString(),
+                draft.frequency,
+                draft.category,
+                draft.steps,
+            )
+        },
     ) { shown ->
         when (shown) {
             0 -> {
@@ -103,6 +129,7 @@ fun NewTaskSheet(
                     if (draft.nameReady) step = 1
                 })
                 CategoryCards(draft)
+                StepsEditor(draft)
             }
             1 -> {
                 StepQuestion("When?", "Pick a day, and a time if it matters.")
@@ -124,7 +151,7 @@ fun EditTaskSheet(
     task: TaskEntity,
     today: LocalDate,
     onDismiss: () -> Unit,
-    onSave: (title: String, day: String, time: String?, frequency: String, category: String) -> Unit,
+    onSave: (title: String, day: String, time: String?, frequency: String, category: String, steps: List<TaskStep>) -> Unit,
     onDelete: () -> Unit,
 ) {
     val draft =
@@ -135,23 +162,91 @@ fun EditTaskSheet(
                 task.plannedDate?.let(LocalDate::parse) ?: today,
                 task.dueTime?.let { LocalTime.parse(it.take(5)) },
                 task.frequency,
+                task.stepList(),
             )
         }
     EditSheet(
         title = "Edit task",
         saveEnabled = draft.nameReady && draft.repeatReady,
         onDismiss = onDismiss,
-        onSave = { onSave(draft.title.trim(), draft.date.toString(), draft.time?.toString(), draft.frequency, draft.category) },
+        onSave = {
+            onSave(
+                draft.title.trim(),
+                draft.date.toString(),
+                draft.time?.toString(),
+                draft.frequency,
+                draft.category,
+                draft.steps,
+            )
+        },
         onDelete = onDelete,
         deleteDescription = if (task.frequency == "once") "Delete task" else "Delete and stop repeating",
     ) {
         BigTitleField(draft.title, { draft.title = it.take(240) }, "Task", autoFocus = false)
         CategoryCards(draft)
+        StepsEditor(draft)
         FieldLabel("Day")
         DayCards(draft, today)
         TimePicks(draft)
         FieldLabel("Repeat")
         RepeatCards(draft)
+    }
+}
+
+/** Optional instructions, added one line at a time and removable with a tap. */
+@Composable
+private fun StepsEditor(draft: TaskDraft) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FieldLabel("Steps (optional)")
+        InsetGroup {
+            draft.steps.forEachIndexed { index, step ->
+                if (index > 0) CellDivider()
+                CellRow(contentPadding = PaddingValues(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)) {
+                    Text("${index + 1}.", style = MaterialTheme.typography.bodyMedium, color = Apple.colors.secondaryLabel)
+                    Text(step.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).padding(start = 8.dp))
+                    IconButton(onClick = { draft.steps = draft.steps.filterIndexed { i, _ -> i != index } }) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Remove step ${index + 1}", tint = Apple.colors.tertiaryLabel)
+                    }
+                }
+            }
+            if (draft.steps.isNotEmpty()) CellDivider()
+            StepInput(onAdd = { draft.steps = draft.steps + TaskStep(it) })
+        }
+    }
+}
+
+/** One line to type a step; Enter or + adds it and clears the line for the next one. */
+@Composable
+fun StepInput(onAdd: (String) -> Unit) {
+    var text by remember { mutableStateOf("") }
+    val add = {
+        if (text.isNotBlank()) onAdd(text.trim())
+        text = ""
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp)) {
+        BasicTextField(
+            value = text,
+            onValueChange = { text = it.take(240) },
+            singleLine = true,
+            textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { add() }),
+            modifier = Modifier.weight(1f).padding(vertical = 14.dp),
+            decorationBox = { inner ->
+                Box {
+                    if (text.isEmpty()) Text("Add a step", style = MaterialTheme.typography.bodyLarge, color = Apple.colors.tertiaryLabel)
+                    inner()
+                }
+            },
+        )
+        IconButton(onClick = add, enabled = text.isNotBlank()) {
+            Icon(
+                Icons.Rounded.AddCircle,
+                contentDescription = "Add step",
+                tint = if (text.isNotBlank()) MaterialTheme.colorScheme.primary else Apple.colors.tertiaryLabel,
+            )
+        }
     }
 }
 

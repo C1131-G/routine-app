@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -80,6 +81,7 @@ fun NewHabitSheet(
         when (shown) {
             0 -> {
                 StepQuestion("What habit?")
+                HabitPreview(draft)
                 KindCards(draft)
                 BigTitleField(
                     draft.title,
@@ -131,6 +133,32 @@ fun EditHabitSheet(
         CueField(draft)
         DaysCards(draft)
         StartPicks(draft, today)
+    }
+}
+
+/** How the habit will look in the list, updating as it is typed: colour, icon and name. */
+@Composable
+private fun HabitPreview(draft: HabitDraft) {
+    val accent = habitAccent(draft.title)
+    InsetGroup {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+        ) {
+            HabitIconTile(draft.quit, accent, size = 48)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    draft.title.trim().ifEmpty { if (draft.quit) "A habit to leave" else "A habit to build" },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (draft.title.isBlank()) Apple.colors.tertiaryLabel else MaterialTheme.colorScheme.onSurface,
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    StreakFlame(0, size = 16.dp, style = MaterialTheme.typography.labelMedium)
+                    Text("  ·  First goal: 1 day", style = MaterialTheme.typography.labelMedium, color = Apple.colors.secondaryLabel)
+                }
+            }
+        }
     }
 }
 

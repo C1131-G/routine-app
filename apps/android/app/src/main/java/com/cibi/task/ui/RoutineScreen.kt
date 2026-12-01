@@ -44,6 +44,7 @@ import com.cibi.task.R
 import com.cibi.task.data.DailyReview
 import com.cibi.task.data.HabitRepository
 import com.cibi.task.data.TaskEntity
+import com.cibi.task.data.TaskStep
 import com.cibi.task.data.WeeklyReviewRepository
 import kotlinx.coroutines.flow.Flow
 
@@ -62,8 +63,9 @@ fun RoutineScreen(
     weeklyReviewRepository: WeeklyReviewRepository?,
     onSignIn: (String, String) -> Unit,
     onUnlock: () -> Unit,
-    onAddTask: (String, String, String?, String, String) -> Unit,
-    onEditTask: (TaskEntity, String, String, String?, String, String) -> Unit,
+    onAddTask: (String, String, String?, String, String, List<TaskStep>) -> Unit,
+    onEditTask: (TaskEntity, String, String, String?, String, String, List<TaskStep>) -> Unit,
+    onStepsChange: (TaskEntity, List<TaskStep>) -> Unit = { _, _ -> },
     onReviewDetail: (TaskEntity, String, String) -> Unit,
     onCompleteReview: (String, String) -> Unit,
     onToggleTask: (TaskEntity) -> Unit,
@@ -101,6 +103,7 @@ fun RoutineScreen(
                         message,
                         onAddTask,
                         onEditTask,
+                        onStepsChange,
                         onReviewDetail,
                         onCompleteReview,
                         onToggleTask,

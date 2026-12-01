@@ -38,6 +38,7 @@ class TaskRepository(
         time: String?,
         frequency: String,
         category: String,
+        steps: List<TaskStep>,
     ) {
         val cleanTitle = title.trim().take(240)
         if (cleanTitle.isEmpty()) return
@@ -55,6 +56,7 @@ class TaskRepository(
                 frequency = frequency,
                 seriesId = if (frequency == "once") null else id,
                 category = category,
+                steps = encodeSteps(steps),
             ),
         )
         scheduleSync()
@@ -67,6 +69,7 @@ class TaskRepository(
         time: String?,
         frequency: String,
         category: String,
+        steps: List<TaskStep>,
     ) {
         val cleanTitle = title.trim().take(240)
         if (cleanTitle.isEmpty()) return
@@ -78,6 +81,7 @@ class TaskRepository(
                 frequency = frequency,
                 seriesId = if (frequency == "once") null else task.seriesId ?: task.id,
                 category = category,
+                steps = encodeSteps(steps),
                 updatedAt = now(),
                 pending = true,
                 conflict = false,
@@ -168,6 +172,8 @@ class TaskRepository(
                             plannedDate = date,
                             seriesId = key,
                             isDone = false,
+                            // Each repeat starts with a fresh checklist.
+                            steps = encodeSteps(task.stepList().map { it.copy(done = false) }),
                             incompleteReason = null,
                             reviewNote = null,
                             updatedAt = now(),
@@ -182,6 +188,28 @@ class TaskRepository(
         scheduleSync()
     }
 
+    /**
+     * Saves the checklist. Finishing the last step finishes the task; unticking a step on a
+     * finished task reopens it.
+     */
+    suspend fun setSteps(
+        task: TaskEntity,
+        steps: List<TaskStep>,
+    ) {
+        val allDone = steps.isNotEmpty() && steps.all { it.done }
+        dao.upsert(
+            task.copy(
+                steps = encodeSteps(steps),
+                isDone = if (steps.isEmpty()) task.isDone else allDone,
+                incompleteReason = if (allDone) null else task.incompleteReason,
+                updatedAt = now(),
+                pending = true,
+                conflict = false,
+            ),
+        )
+        scheduleSync()
+    }
+
     suspend fun setDone(
         task: TaskEntity,
         done: Boolean,
@@ -189,6 +217,8 @@ class TaskRepository(
         dao.upsert(
             task.copy(
                 isDone = done,
+                // Finishing by hand ticks every step too, so the two never disagree.
+                steps = if (done) encodeSteps(task.stepList().map { it.copy(done = true) }) else task.steps,
                 incompleteReason = null,
                 reviewNote = null,
                 updatedAt = now(),

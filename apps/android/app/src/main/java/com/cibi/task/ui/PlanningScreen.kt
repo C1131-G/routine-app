@@ -5,7 +5,7 @@ package com.cibi.task.ui
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,7 +37,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -46,10 +48,13 @@ import com.cibi.task.data.DailyReview
 import com.cibi.task.data.NOT_DONE_WITHOUT_REASON
 import com.cibi.task.data.ReviewSchedule
 import com.cibi.task.data.TaskEntity
+import com.cibi.task.data.TaskStep
 import com.cibi.task.data.categoryOrPersonal
 import com.cibi.task.data.isMarkedNotDone
 import com.cibi.task.data.repeatLabel
+import com.cibi.task.data.stepList
 import com.cibi.task.data.tasksReadyForReview
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -61,8 +66,9 @@ fun PlanningScreen(
     taskFlow: Flow<List<TaskEntity>>,
     reviewFlow: Flow<List<DailyReview>>,
     message: String?,
-    onAddTask: (String, String, String?, String, String) -> Unit,
-    onEditTask: (TaskEntity, String, String, String?, String, String) -> Unit,
+    onAddTask: (String, String, String?, String, String, List<TaskStep>) -> Unit,
+    onEditTask: (TaskEntity, String, String, String?, String, String, List<TaskStep>) -> Unit,
+    onStepsChange: (TaskEntity, List<TaskStep>) -> Unit,
     onReviewDetail: (TaskEntity, String, String) -> Unit,
     onCompleteReview: (String, String) -> Unit,
     onToggleTask: (TaskEntity) -> Unit,
@@ -83,6 +89,7 @@ fun PlanningScreen(
     var reviewNote by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf<TaskEntity?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
+    var openSteps by rememberSaveable { mutableStateOf<String?>(null) }
     var filter by rememberSaveable { mutableStateOf("personal") }
     // Sync runs on its own; it only needs a person for a real conflict, shown as a popup.
     var snoozedConflicts by remember { mutableStateOf(setOf<String>()) }
@@ -205,7 +212,7 @@ fun PlanningScreen(
                 dayTasks.forEachIndexed { index, task ->
                     key(task.id) {
                         if (index > 0) CellDivider(start = 60.dp)
-                        TaskRow(task, onToggleTask, onReviewDetail, onEdit = { editing = task })
+                        TaskRow(task, onToggleTask, onReviewDetail, onOpen = { openSteps = task.id }, onEdit = { editing = task })
                     }
                 }
             }
@@ -270,13 +277,24 @@ fun PlanningScreen(
         }
         BottomBarSpacer()
     }
+    allTasks.firstOrNull { it.id == openSteps }?.let { task ->
+        TaskStepsDialog(
+            task = task,
+            onChange = { steps -> onStepsChange(task, steps) },
+            onEdit = {
+                openSteps = null
+                editing = task
+            },
+            onDismiss = { openSteps = null },
+        )
+    }
     editing?.let { task ->
         EditTaskSheet(
             task = task,
             today = today,
             onDismiss = { editing = null },
-            onSave = { title, day, time, frequency, category ->
-                onEditTask(task, title, day, time, frequency, category)
+            onSave = { title, day, time, frequency, category, steps ->
+                onEditTask(task, title, day, time, frequency, category, steps)
                 editing = null
             },
             onDelete = {
@@ -305,8 +323,8 @@ fun PlanningScreen(
             today = today,
             category = filter,
             onDismiss = { adding = false },
-            onAdd = { title, day, time, frequency, category ->
-                onAddTask(title, day, time, frequency, category)
+            onAdd = { title, day, time, frequency, category, steps ->
+                onAddTask(title, day, time, frequency, category, steps)
                 adding = false
             },
         )
@@ -318,9 +336,12 @@ private fun TaskRow(
     task: TaskEntity,
     onToggle: (TaskEntity) -> Unit,
     onMarkNotDone: (TaskEntity, String, String) -> Unit,
+    onOpen: () -> Unit,
     onEdit: () -> Unit,
 ) {
+    val haptics = LocalHapticFeedback.current
     val notDone = task.isMarkedNotDone
+    val steps = task.stepList()
     val titleColor by animateColorAsState(
         if (task.isDone || notDone) Apple.colors.secondaryLabel else MaterialTheme.colorScheme.onSurface,
         Apple.settle(),
@@ -340,8 +361,16 @@ private fun TaskRow(
                     Modifier
                         .weight(1f)
                         .heightIn(min = 48.dp)
-                        .clickable(onClickLabel = "Edit", onClick = onEdit)
-                        .padding(start = 4.dp, end = 8.dp),
+                        // Tap shows the steps; a long press opens the full editor.
+                        .combinedClickable(
+                            onClickLabel = "Open steps",
+                            onLongClickLabel = "Edit",
+                            onLongClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onEdit()
+                            },
+                            onClick = onOpen,
+                        ).padding(start = 4.dp, end = 8.dp),
                 verticalArrangement = Arrangement.Center,
             ) {
                 Text(
@@ -352,6 +381,7 @@ private fun TaskRow(
                 val detail =
                     listOfNotNull(
                         if (task.categoryOrPersonal == "work") "Work" else "Personal",
+                        steps.takeIf { it.isNotEmpty() }?.let { list -> "${list.count { it.done }}/${list.size} steps" },
                         task.dueTime?.take(5),
                         repeatLabel(task.frequency, task.plannedDate?.let(LocalDate::parse) ?: LocalDate.now()),
                     ).joinToString(" · ")
@@ -369,6 +399,84 @@ private fun TaskRow(
             }
         }
     }
+}
+
+/**
+ * The task's checklist as a popup. Ticking the last step finishes the task and closes the
+ * popup; a new step can be added at the bottom.
+ */
+@Composable
+private fun TaskStepsDialog(
+    task: TaskEntity,
+    onChange: (List<TaskStep>) -> Unit,
+    onEdit: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var steps by remember(task.id) { mutableStateOf(task.stepList()) }
+    val done = steps.count { it.done }
+    val allDone = steps.isNotEmpty() && done == steps.size
+    var finishedHere by remember(task.id) { mutableStateOf(false) }
+    LaunchedEffect(finishedHere) {
+        if (finishedHere) {
+            delay(700)
+            onDismiss()
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(task.title, style = MaterialTheme.typography.titleMedium)
+                if (steps.isNotEmpty()) {
+                    Text(
+                        if (allDone) "All steps done" else "$done of ${steps.size} steps done",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (allDone) Apple.colors.green else Apple.colors.secondaryLabel,
+                    )
+                }
+            }
+        },
+        text = {
+            Column(modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                if (steps.isEmpty()) {
+                    Text(
+                        "No steps yet. Add the instructions to follow, one at a time.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Apple.colors.secondaryLabel,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                }
+                steps.forEachIndexed { index, step ->
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        CompletionCircle(
+                            checked = step.done,
+                            onCheckedChange = { checked ->
+                                steps = steps.mapIndexed { i, s -> if (i == index) s.copy(done = checked) else s }
+                                onChange(steps)
+                                if (steps.all { it.done }) finishedHere = true
+                            },
+                            tint = Apple.colors.green,
+                            modifier = Modifier.semantics { contentDescription = "Step ${index + 1}: ${step.text}" },
+                        )
+                        Text(
+                            step.text,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = if (step.done) Apple.colors.secondaryLabel else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+                InsetGroup(Modifier.padding(top = 8.dp)) {
+                    StepInput(onAdd = {
+                        steps = steps + TaskStep(it)
+                        onChange(steps)
+                    })
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        dismissButton = { TextButton(onClick = onEdit) { Text("Edit task", fontWeight = FontWeight.Normal) } },
+    )
 }
 
 /** Asked after a habit is marked not done: both fields are optional, and Skip keeps the mark. */
