@@ -15,7 +15,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextInput
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -174,10 +173,10 @@ class UiMeasurementsTest {
             capture(output, "task-edit")
             composeRule.onNodeWithText("Weekly").performScrollTo()
             capture(output, "task-edit-options")
-            composeRule.onNodeWithText("Close").performClick()
+            composeRule.onNodeWithText("Cancel").performClick()
             capture(output, "today")
             composeRule.onNodeWithText("Review this day").assertDoesNotExist()
-            // Not done is one tap on the cross; a reason is optional afterwards.
+            // Not done is one tap on the cross, with no follow-up.
             composeRule
                 .onNode(
                     hasContentDescription("Mark not done") and
@@ -185,8 +184,6 @@ class UiMeasurementsTest {
                 ).performScrollTo()
                 .performClick()
             capture(output, "mark-not-done")
-            composeRule.onNodeWithText("What got in the way? (optional)").performTextInput("Ran out of time")
-            composeRule.onNodeWithText("Save").performClick()
             composeRule.waitUntil(10_000) {
                 composeRule.onAllNodes(hasText("Review this day")).fetchSemanticsNodes().isNotEmpty()
             }

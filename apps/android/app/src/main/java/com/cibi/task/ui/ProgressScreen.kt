@@ -55,7 +55,6 @@ import com.cibi.task.data.habitProgress
 import com.cibi.task.data.isHabitScheduled
 import com.cibi.task.data.weekStart
 import com.cibi.task.data.weeklySummary
-import com.cibi.task.data.writtenReason
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -304,16 +303,6 @@ fun ProgressScreen(
         }
         if (message != null) SectionFooter(requireNotNull(message), color = Apple.colors.red)
 
-        val unfinished = tasks.filter { it.plannedDate?.let(inWeek) == true && !it.isDone && it.writtenReason != null }
-        if (unfinished.isNotEmpty()) {
-            SectionHeader("What got in the way")
-            InsetGroup {
-                unfinished.forEachIndexed { index, task ->
-                    if (index > 0) CellDivider()
-                    NoteCell(task.title, task.writtenReason.orEmpty())
-                }
-            }
-        }
         val notes = dailyReviews.filter { inWeek(it.reviewDate) && it.note.isNotBlank() }
         if (notes.isNotEmpty()) {
             SectionHeader("Daily reflections")
