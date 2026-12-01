@@ -34,7 +34,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.cibi.task.data.TaskEntity
 import com.cibi.task.data.TaskStep
@@ -105,29 +104,41 @@ fun TaskStepsSheet(
             }
             SectionHeader("Steps")
             InsetGroup {
-                steps.forEachIndexed { index, step ->
-                    if (index > 0) CellDivider(start = 60.dp)
+                ReorderColumn(
+                    items = steps,
+                    itemKey = { System.identityHashCode(it) },
+                    onDrop = {
+                        steps = it
+                        onChange(steps)
+                    },
+                    divider = { CellDivider(start = 60.dp) },
+                ) { step, handle, _ ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 2.dp, bottom = 2.dp),
+                        modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 2.dp, bottom = 2.dp),
                     ) {
                         CompletionCircle(
                             checked = step.done,
                             onCheckedChange = { checked ->
-                                steps = steps.mapIndexed { i, s -> if (i == index) s.copy(done = checked) else s }
+                                steps = steps.map { if (it === step) it.copy(done = checked) else it }
                                 onChange(steps)
-                                if (steps.all { it.done }) finishedHere = true
+                                // Unticking within the pause cancels the auto-close.
+                                finishedHere = steps.all { it.done }
                             },
                             tint = Apple.colors.green,
-                            modifier = Modifier.semantics { contentDescription = "Step ${index + 1}: ${step.text}" },
+                            modifier = Modifier.semantics { contentDescription = "Step: ${step.text}" },
                         )
-                        Text(
-                            step.text,
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = if (step.done) FontWeight.Normal else FontWeight.Medium,
-                            color = if (step.done) Apple.colors.secondaryLabel else MaterialTheme.colorScheme.onSurface,
+                        // Tap the words to edit them; the grip on the right drags the step.
+                        EditableStepText(
+                            text = step.text,
+                            done = step.done,
+                            onChange = { text ->
+                                steps = steps.editStep(step, text)
+                                onChange(steps)
+                            },
                             modifier = Modifier.weight(1f).padding(start = 4.dp),
                         )
+                        DragGrip(handle, "Reorder ${step.text}")
                     }
                 }
                 if (steps.isNotEmpty()) CellDivider()
@@ -136,7 +147,16 @@ fun TaskStepsSheet(
                     onChange(steps)
                 })
             }
-            SectionFooter("Tick the last step and the task is done.")
+            if (done > 0) {
+                InsetGroup {
+                    ActionCell("Mark all steps undone", onClick = {
+                        finishedHere = false
+                        steps = steps.map { it.copy(done = false) }
+                        onChange(steps)
+                    })
+                }
+            }
+            SectionFooter("Tap a tick to mark a step undone. Tap a step's words to edit them, or drag the grip to reorder.")
             Spacer(Modifier.height(8.dp))
         }
     }

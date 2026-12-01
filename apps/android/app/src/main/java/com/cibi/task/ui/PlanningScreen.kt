@@ -19,6 +19,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -51,7 +53,6 @@ import com.cibi.task.data.TaskEntity
 import com.cibi.task.data.TaskStep
 import com.cibi.task.data.categoryOrPersonal
 import com.cibi.task.data.isMarkedNotDone
-import com.cibi.task.data.repeatLabel
 import com.cibi.task.data.stepList
 import com.cibi.task.data.tasksReadyForReview
 import kotlinx.coroutines.flow.Flow
@@ -68,6 +69,7 @@ fun PlanningScreen(
     onAddTask: (String, String, String?, String, String, List<TaskStep>) -> Unit,
     onEditTask: (TaskEntity, String, String, String?, String, String, List<TaskStep>) -> Unit,
     onStepsChange: (TaskEntity, List<TaskStep>) -> Unit,
+    onReorder: (List<TaskEntity>) -> Unit,
     onReviewDetail: (TaskEntity, String, String) -> Unit,
     onCompleteReview: (String, String) -> Unit,
     onToggleTask: (TaskEntity) -> Unit,
@@ -89,13 +91,19 @@ fun PlanningScreen(
     var editing by remember { mutableStateOf<TaskEntity?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
     var openSteps by rememberSaveable { mutableStateOf<String?>(null) }
+    var reordering by rememberSaveable { mutableStateOf(false) }
     var filter by rememberSaveable { mutableStateOf("personal") }
     // Sync runs on its own; it only needs a person for a real conflict, shown as a popup.
     var snoozedConflicts by remember { mutableStateOf(setOf<String>()) }
     val tasksFor: (LocalDate) -> List<TaskEntity> = { day ->
         allTasks
             .filter { it.plannedDate == day.toString() }
-            .sortedWith(compareBy<TaskEntity> { it.dueTime == null }.thenBy { it.dueTime }.thenBy { it.updatedAt })
+            .sortedWith(
+                compareBy<TaskEntity> { it.sortOrder ?: Int.MAX_VALUE }
+                    .thenBy { it.dueTime == null }
+                    .thenBy { it.dueTime }
+                    .thenBy { it.updatedAt },
+            )
     }
     val tasks = tasksFor(selected)
     val reviewed = reviews.any { it.reviewDate == selected.toString() }
@@ -184,11 +192,22 @@ fun PlanningScreen(
 
         SectionHeader("Your plan")
         if (tasks.isNotEmpty()) {
-            SegmentedControl(
-                options = listOf("Personal", "Work"),
-                selectedIndex = if (filter == "work") 1 else 0,
-                onSelect = { filter = if (it == 1) "work" else "personal" },
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                SegmentedControl(
+                    options = listOf("Personal", "Work"),
+                    selectedIndex = if (filter == "work") 1 else 0,
+                    onSelect = { filter = if (it == 1) "work" else "personal" },
+                    modifier = Modifier.weight(1f),
+                )
+                // Reorder mode: rows get a grip to drag; tap again to finish.
+                IconButton(onClick = { reordering = !reordering }) {
+                    Icon(
+                        if (reordering) Icons.Rounded.Check else Icons.Rounded.SwapVert,
+                        contentDescription = if (reordering) "Done reordering" else "Reorder tasks",
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
             Spacer(Modifier.height(10.dp))
         }
         // Moving to another day slides the list the way the date moved.
@@ -208,16 +227,40 @@ fun PlanningScreen(
                         )
                     }
                 }
-                dayTasks.forEachIndexed { index, task ->
-                    key(task.id) {
-                        if (index > 0) CellDivider(start = 60.dp)
-                        TaskRow(task, onToggleTask, onReviewDetail, onOpen = { openSteps = task.id }, onEdit = { editing = task })
+                if (reordering) {
+                    ReorderColumn(
+                        items = dayTasks,
+                        itemKey = { it.id },
+                        onDrop = onReorder,
+                        divider = { CellDivider(start = 48.dp) },
+                    ) { task, handle, _ ->
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(end = 16.dp)) {
+                            DragGrip(handle, "Move ${task.title}")
+                            Text(
+                                task.title,
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.weight(1f).padding(vertical = 14.dp),
+                            )
+                        }
+                    }
+                } else {
+                    dayTasks.forEachIndexed { index, task ->
+                        key(task.id) {
+                            if (index > 0) CellDivider(start = 60.dp)
+                            TaskRow(task, onToggleTask, onReviewDetail, onOpen = { openSteps = task.id }, onEdit = { editing = task })
+                        }
                     }
                 }
             }
         }
         if (tasks.isNotEmpty()) {
-            SectionFooter("Tap the circle for done or the cross for not done. Tap a task to edit it.")
+            SectionFooter(
+                if (reordering) {
+                    "Drag the grips to put tasks in your order, then tap the tick."
+                } else {
+                    "Tap a task for its steps. Hold a task to edit it."
+                },
+            )
         }
 
         Spacer(Modifier.height(28.dp))
@@ -377,15 +420,13 @@ private fun TaskRow(
                     style = MaterialTheme.typography.bodyLarge,
                     color = titleColor,
                 )
-                val detail =
-                    listOfNotNull(
-                        if (task.categoryOrPersonal == "work") "Work" else "Personal",
-                        steps.takeIf { it.isNotEmpty() }?.let { list -> "${list.count { it.done }}/${list.size} steps" },
-                        task.dueTime?.take(5),
-                        repeatLabel(task.frequency, task.plannedDate?.let(LocalDate::parse) ?: LocalDate.now()),
-                    ).joinToString(" · ")
-                if (detail.isNotEmpty()) {
-                    Text(detail, style = MaterialTheme.typography.bodySmall, color = Apple.colors.secondaryLabel)
+                // Only the steps count; category, time and repeat live in the editor.
+                if (steps.isNotEmpty()) {
+                    Text(
+                        "${steps.count { it.done }}/${steps.size} steps",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Apple.colors.secondaryLabel,
+                    )
                 }
             }
             // One tap on the cross marks not done (tap again to undo); it hides once the task is done.

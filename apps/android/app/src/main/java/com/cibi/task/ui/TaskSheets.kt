@@ -4,12 +4,12 @@
 package com.cibi.task.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,11 +44,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.cibi.task.data.TaskEntity
 import com.cibi.task.data.TaskStep
@@ -202,19 +208,92 @@ private fun StepsEditor(draft: TaskDraft) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FieldLabel("Steps (optional)")
         InsetGroup {
-            draft.steps.forEachIndexed { index, step ->
-                if (index > 0) CellDivider()
-                CellRow(contentPadding = PaddingValues(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)) {
-                    Text("${index + 1}.", style = MaterialTheme.typography.bodyMedium, color = Apple.colors.secondaryLabel)
-                    Text(step.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).padding(start = 8.dp))
-                    IconButton(onClick = { draft.steps = draft.steps.filterIndexed { i, _ -> i != index } }) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Remove step ${index + 1}", tint = Apple.colors.tertiaryLabel)
+            ReorderColumn(
+                items = draft.steps,
+                itemKey = { System.identityHashCode(it) },
+                onDrop = { draft.steps = it },
+                divider = { CellDivider(start = 48.dp) },
+            ) { step, handle, _ ->
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(end = 4.dp)) {
+                    DragGrip(handle, "Reorder ${step.text}")
+                    EditableStepText(
+                        text = step.text,
+                        done = false,
+                        onChange = { text ->
+                            draft.steps = draft.steps.editStep(step, text)
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(onClick = { draft.steps = draft.steps.filter { it !== step } }) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Remove ${step.text}", tint = Apple.colors.tertiaryLabel)
                     }
                 }
             }
             if (draft.steps.isNotEmpty()) CellDivider()
             StepInput(onAdd = { draft.steps = draft.steps + TaskStep(it) })
         }
+    }
+}
+
+/** Replaces [step]'s text, or drops the step when the new text is blank. */
+fun List<TaskStep>.editStep(
+    step: TaskStep,
+    text: String,
+): List<TaskStep> = if (text.isBlank()) filter { it !== step } else map { if (it === step) it.copy(text = text) else it }
+
+/**
+ * A step's text that becomes a field when tapped. Done or leaving the field saves it; clearing
+ * the text removes the step.
+ */
+@Composable
+fun EditableStepText(
+    text: String,
+    done: Boolean,
+    onChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var editing by remember { mutableStateOf(false) }
+    val style =
+        MaterialTheme.typography.bodyLarge.copy(
+            color = if (done) Apple.colors.secondaryLabel else MaterialTheme.colorScheme.onSurface,
+            fontWeight = if (done) FontWeight.Normal else FontWeight.Medium,
+        )
+    if (editing) {
+        var value by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
+        var hadFocus by remember { mutableStateOf(false) }
+        val focus = remember { FocusRequester() }
+        LaunchedEffect(Unit) { focus.requestFocus() }
+        val finish = {
+            if (editing) {
+                editing = false
+                onChange(value.text.trim())
+            }
+        }
+        BasicTextField(
+            value = value,
+            onValueChange = { value = it.copy(text = it.text.take(240)) },
+            singleLine = true,
+            textStyle = style,
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { finish() }),
+            modifier =
+                modifier
+                    .focusRequester(focus)
+                    .onFocusChanged {
+                        if (it.isFocused) {
+                            hadFocus = true
+                        } else if (hadFocus) {
+                            finish()
+                        }
+                    }.padding(vertical = 14.dp),
+        )
+    } else {
+        Text(
+            text,
+            style = style,
+            modifier = modifier.clickable(onClickLabel = "Edit step") { editing = true }.padding(vertical = 14.dp),
+        )
     }
 }
 

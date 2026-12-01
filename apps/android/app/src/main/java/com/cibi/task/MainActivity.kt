@@ -154,6 +154,7 @@ class MainActivity : FragmentActivity() {
                 onAddTask = ::addTask,
                 onEditTask = ::editTask,
                 onStepsChange = ::changeSteps,
+                onReorder = ::reorderTasks,
                 onReviewDetail = ::reviewDetail,
                 onCompleteReview = ::completeReview,
                 onToggleTask = ::toggleTask,
@@ -245,6 +246,10 @@ class MainActivity : FragmentActivity() {
         steps: List<TaskStep>,
     ) {
         lifecycleScope.launch { app.tasks.updateTask(task, title, day, time, frequency, category, steps) }
+    }
+
+    private fun reorderTasks(tasks: List<TaskEntity>) {
+        lifecycleScope.launch { app.tasks.reorder(tasks) }
     }
 
     private fun changeSteps(
