@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.cibi.task.BuildConfig
 import com.cibi.task.data.DailyReview
 import com.cibi.task.data.HabitRepository
 import com.cibi.task.data.TaskEntity
@@ -70,6 +71,7 @@ fun AppHome(
     onSync: () -> Unit,
     onSignOut: () -> Unit,
     onExport: () -> Unit,
+    onImport: () -> Unit,
     onDeleteData: () -> Unit,
     busy: Boolean,
 ) {
@@ -137,7 +139,7 @@ fun AppHome(
                                         focusHabitId = habitId
                                         tab = 1
                                     }
-                                else -> SettingsScreen(message, onSync, onSignOut, onExport, onDeleteData, busy)
+                                else -> SettingsScreen(message, onSync, onSignOut, onExport, onImport, onDeleteData, busy)
                             }
                         }
                     }
@@ -162,6 +164,7 @@ private fun SettingsScreen(
     onSync: () -> Unit,
     onSignOut: () -> Unit,
     onExport: () -> Unit,
+    onImport: () -> Unit,
     onDeleteData: () -> Unit,
     busy: Boolean,
 ) {
@@ -190,8 +193,19 @@ private fun SettingsScreen(
             ActionCell("Sync now", onSync, enabled = !busy)
             CellDivider()
             ActionCell("Export all data", onExport, enabled = !busy)
+            CellDivider()
+            ActionCell("Import data", onImport, enabled = !busy)
+            CellDivider()
+            CellRow {
+                Text("Cloud", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                Text(cloudProject(), style = MaterialTheme.typography.bodyMedium, color = Apple.colors.secondaryLabel)
+            }
         }
-        SectionFooter("The export includes unsynced changes. Keep the JSON file private.")
+        SectionFooter(
+            "Export saves everything, including unsynced changes, as a private JSON file. Import adds a file's tasks, " +
+                "habits, and reviews to this account and uploads them, so moving to a new Supabase project keeps your data. " +
+                "Anything here that's newer stays as it is.",
+        )
         ReviewSettingsSection()
         AppUpdateSection()
         SectionHeader("Account")
@@ -237,3 +251,11 @@ private fun SettingsScreen(
         )
     }
 }
+
+/** The Supabase project this build talks to, e.g. "lmgoabswgeugwmjvtpoz", so a switch is easy to confirm. */
+private fun cloudProject(): String =
+    BuildConfig.SUPABASE_URL
+        .substringAfter("://")
+        .substringBefore('/')
+        .substringBefore(".supabase.co")
+        .ifBlank { "Not set" }

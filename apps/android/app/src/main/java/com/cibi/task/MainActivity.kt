@@ -21,6 +21,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.work.WorkManager
+import com.cibi.task.data.ImportException
 import com.cibi.task.data.ReviewReminders
 import com.cibi.task.data.TaskEntity
 import com.cibi.task.data.TaskStep
@@ -85,6 +86,37 @@ class MainActivity : FragmentActivity() {
                 } finally {
                     busy = false
                 }
+            }
+        }
+
+    private val importResult =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            val user = ownerId ?: return@registerForActivityResult
+            if (uri == null) return@registerForActivityResult
+            lifecycleScope.launch {
+                busy = true
+                message =
+                    try {
+                        val text =
+                            withContext(Dispatchers.IO) {
+                                contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+                                    ?: error("Could not open import file")
+                            }
+                        val summary = app.importJson(user, text)
+                        app.tasks.scheduleSync()
+                        if (summary.total == 0) {
+                            "Nothing new to import. Everything in that file is already here."
+                        } else {
+                            "Imported ${summary.tasks} tasks, ${summary.habits} habits, ${summary.checkins} check-ins, and " +
+                                "${summary.reviews} reviews. They upload to the cloud on the next sync."
+                        }
+                    } catch (error: ImportException) {
+                        error.message
+                    } catch (_: Exception) {
+                        "Couldn't read that file. Choose a Crou export and try again."
+                    } finally {
+                        busy = false
+                    }
             }
         }
 
@@ -175,6 +207,7 @@ class MainActivity : FragmentActivity() {
                 onSync = { app.tasks.scheduleSync() },
                 onSignOut = ::signOut,
                 onExport = { exportResult.launch("crou-${LocalDate.now()}.json") },
+                onImport = { importResult.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
                 onDeleteData = ::deleteData,
             )
         }

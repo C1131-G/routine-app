@@ -161,6 +161,7 @@ class UiMeasurementsTest {
                     onSync = {},
                     onSignOut = {},
                     onExport = {},
+                    onImport = {},
                     onDeleteData = {},
                 )
             }
