@@ -75,6 +75,7 @@ fun RoutineScreen(
     onSync: () -> Unit,
     onSignOut: () -> Unit,
     onExport: () -> Unit,
+    onImport: () -> Unit,
     onDeleteData: () -> Unit,
 ) {
     AppleTheme {
@@ -114,6 +115,7 @@ fun RoutineScreen(
                         onSync,
                         onSignOut,
                         onExport,
+                        onImport,
                         onDeleteData,
                         busy,
                     )

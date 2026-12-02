@@ -17,6 +17,7 @@ import com.cibi.task.data.TaskRepository
 import com.cibi.task.data.WeeklyReviewRepository
 import com.cibi.task.data.clearAllData
 import com.cibi.task.data.exportJson
+import com.cibi.task.data.importJson
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.createSupabaseClient
@@ -67,6 +68,11 @@ class RoutineApplication : Application() {
     }
 
     suspend fun exportJson(ownerId: String) = database.exportJson(ownerId)
+
+    suspend fun importJson(
+        ownerId: String,
+        text: String,
+    ) = database.importJson(ownerId, text)
 
     suspend fun clearAllData() = database.clearAllData()
 }
