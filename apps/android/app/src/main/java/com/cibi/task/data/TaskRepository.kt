@@ -73,7 +73,7 @@ class TaskRepository(
     ) {
         val cleanTitle = title.trim().take(240)
         if (cleanTitle.isEmpty()) return
-        dao.upsert(
+        val edited =
             task.copy(
                 title = cleanTitle,
                 plannedDate = day,
@@ -84,8 +84,8 @@ class TaskRepository(
                 updatedAt = now(),
                 pending = true,
                 conflict = false,
-            ).withSteps(steps),
-        )
+            )
+        dao.upsert(edited.withSteps(steps))
         scheduleSync()
     }
 
