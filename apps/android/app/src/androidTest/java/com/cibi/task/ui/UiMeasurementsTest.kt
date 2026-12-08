@@ -28,7 +28,6 @@ import com.cibi.task.data.HabitRepository
 import com.cibi.task.data.RoutineDatabase
 import com.cibi.task.data.TaskEntity
 import com.cibi.task.data.WeeklyReview
-import com.cibi.task.data.WeeklyReviewRepository
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
 import kotlinx.coroutines.flow.flowOf
@@ -131,7 +130,6 @@ class UiMeasurementsTest {
 
             // No repository mutation or sync callback is invoked by the navigation below.
             val habits = HabitRepository(database.habits(), database.habitCheckins(), client) {}
-            val weekly = WeeklyReviewRepository(database.weeklyReviews(), client) {}
             val screen = mutableStateOf("home")
             composeRule.setContent {
                 RoutineScreen(
@@ -145,7 +143,6 @@ class UiMeasurementsTest {
                     tasks = if (screen.value == "empty") flowOf(emptyList()) else database.tasks().observeActive(owner),
                     reviews = database.reviews().observe(owner),
                     habitRepository = habits,
-                    weeklyReviewRepository = weekly,
                     onSignIn = { _, _ -> },
                     onUnlock = {},
                     onAddTask = { _, _, _, _, _, _ -> },
@@ -155,7 +152,7 @@ class UiMeasurementsTest {
                             database.tasks().upsert(task.copy(incompleteReason = reason, reviewNote = note))
                         }
                     },
-                    onCompleteReview = { _, _ -> },
+                    onCompleteReview = { _, _, _ -> },
                     onToggleTask = {},
                     onResolveConflict = { _, _ -> },
                     onSync = {},
@@ -232,10 +229,6 @@ class UiMeasurementsTest {
 
             composeRule.onAllNodes(hasText("Progress") and hasClickAction()).onFirst().performClick()
             capture(output, "progress")
-            composeRule.onNodeWithText("What worked this week?").performScrollTo()
-            capture(output, "progress-weekly")
-            composeRule.onNodeWithText("Update weekly review").performScrollTo()
-            capture(output, "progress-weekly-footer")
 
             composeRule.onAllNodes(hasText("Settings") and hasClickAction()).onFirst().performClick()
             capture(output, "settings")
