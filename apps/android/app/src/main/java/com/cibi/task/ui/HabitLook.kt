@@ -34,23 +34,9 @@ import com.cibi.task.data.isHabitDue
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
-// Vivid colours that read well on light and dark cards.
-private val habitPalette =
-    listOf(
-        Color(0xFF5E5CE6),
-        Color(0xFF30B0C7),
-        Color(0xFFFF375F),
-        Color(0xFFFF9F0A),
-        Color(0xFF34C759),
-        Color(0xFF0A84FF),
-        Color(0xFFAF52DE),
-    )
-
-/**
- * Each habit gets its own colour, picked from its name, so the list is easy to scan and the
- * preview while creating a habit shows the colour it will keep.
- */
-fun habitAccent(title: String): Color = habitPalette[Math.floorMod(title.trim().lowercase().hashCode(), habitPalette.size)]
+/** Habit accents follow the same indigo action color as the rest of the app. */
+@Composable
+fun habitAccent(): Color = MaterialTheme.colorScheme.primary
 
 /** A rounded tile with the habit's kind icon in its colour. */
 @Composable
