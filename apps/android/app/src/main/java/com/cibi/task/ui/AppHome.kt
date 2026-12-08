@@ -48,7 +48,6 @@ import com.cibi.task.data.DailyReview
 import com.cibi.task.data.HabitRepository
 import com.cibi.task.data.TaskEntity
 import com.cibi.task.data.TaskStep
-import com.cibi.task.data.WeeklyReviewRepository
 import kotlinx.coroutines.flow.Flow
 
 @Composable
@@ -57,14 +56,13 @@ fun AppHome(
     taskFlow: Flow<List<TaskEntity>>,
     reviewFlow: Flow<List<DailyReview>>,
     habits: HabitRepository,
-    weeklyReviews: WeeklyReviewRepository,
     message: String?,
     onAddTask: (String, String, String?, String, String, List<TaskStep>) -> Unit,
     onEditTask: (TaskEntity, String, String, String?, String, String, List<TaskStep>) -> Unit,
     onStepsChange: (TaskEntity, List<TaskStep>) -> Unit,
     onReorder: (List<TaskEntity>) -> Unit,
     onReviewDetail: (TaskEntity, String, String) -> Unit,
-    onCompleteReview: (String, String) -> Unit,
+    onCompleteReview: (String, String, Set<String>) -> Unit,
     onToggleTask: (TaskEntity) -> Unit,
     onResolveConflict: (TaskEntity, Boolean) -> Unit,
     onDeleteTask: (TaskEntity) -> Unit,
@@ -135,7 +133,7 @@ fun AppHome(
                                         onReturnToProgress = { tab = 2 },
                                     )
                                 2 ->
-                                    ProgressScreen(ownerId, taskFlow, reviewFlow, habits, weeklyReviews) { habitId ->
+                                    ProgressScreen(ownerId, taskFlow, reviewFlow, habits) { habitId ->
                                         focusHabitId = habitId
                                         tab = 1
                                     }

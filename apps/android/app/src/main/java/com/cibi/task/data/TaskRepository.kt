@@ -81,13 +81,10 @@ class TaskRepository(
                 frequency = frequency,
                 seriesId = if (frequency == "once") null else task.seriesId ?: task.id,
                 category = category,
-                steps = encodeSteps(steps),
-                // A done task with a step left open (added or unticked) is no longer done.
-                isDone = task.isDone && steps.all { it.done },
                 updatedAt = now(),
                 pending = true,
                 conflict = false,
-            ),
+            ).withSteps(steps),
         )
         scheduleSync()
     }
@@ -116,6 +113,7 @@ class TaskRepository(
         ownerId: String,
         day: String,
         note: String,
+        carryIds: Set<String> = emptySet(),
     ): Boolean {
         val dayTasks = dao.all(ownerId).filter { it.deletedAt == null && it.plannedDate == day }
         if (!tasksReadyForReview(dayTasks)) return false
@@ -131,7 +129,7 @@ class TaskRepository(
                 lastSyncedAt = current?.lastSyncedAt,
             ),
         )
-        planNextDay(ownerId, day)
+        planNextDay(ownerId, day, carryIds)
         scheduleSync()
         return true
     }
@@ -139,12 +137,13 @@ class TaskRepository(
     suspend fun planNextDay(
         ownerId: String,
         day: String,
+        carryIds: Set<String>,
     ) {
         val next = LocalDate.parse(day).plusDays(1)
         val existing = dao.all(ownerId)
         existing.filter { it.deletedAt == null && it.plannedDate == day }.forEach { task ->
             val repeatDate = nextRepeatDate(LocalDate.parse(day), task.frequency)
-            if (!task.isDone && repeatDate != next) {
+            if (!task.isDone && task.id in carryIds && repeatDate != next) {
                 val carryId = UUID.nameUUIDFromBytes("carry:${task.id}:$next".toByteArray()).toString()
                 if (existing.none { it.id == carryId }) {
                     dao.upsert(
@@ -191,24 +190,14 @@ class TaskRepository(
     }
 
     /**
-     * Saves the checklist. Finishing the last step finishes the task; unticking a step on a
-     * finished task reopens it.
+     * Saves the checklist. The task follows its steps: every step done finishes it, any step
+     * marked not done marks it not done, and otherwise it stays open.
      */
     suspend fun setSteps(
         task: TaskEntity,
         steps: List<TaskStep>,
     ) {
-        val allDone = steps.isNotEmpty() && steps.all { it.done }
-        dao.upsert(
-            task.copy(
-                steps = encodeSteps(steps),
-                isDone = if (steps.isEmpty()) task.isDone else allDone,
-                incompleteReason = if (allDone) null else task.incompleteReason,
-                updatedAt = now(),
-                pending = true,
-                conflict = false,
-            ),
-        )
+        dao.upsert(task.copy(updatedAt = now(), pending = true, conflict = false).withSteps(steps))
         scheduleSync()
     }
 
@@ -362,4 +351,16 @@ class TaskRepository(
         }
 
     private fun now() = Instant.now().toString()
+}
+
+/** A task with steps is never ticked by hand: its steps decide whether it is done, not done or open. */
+private fun TaskEntity.withSteps(steps: List<TaskStep>): TaskEntity {
+    val encoded = encodeSteps(steps)
+    val kept = if (encoded == null) emptyList() else copy(steps = encoded).stepList()
+    return when {
+        kept.isEmpty() -> copy(steps = null)
+        kept.all { it.done } -> copy(steps = encoded, isDone = true, incompleteReason = null, reviewNote = null)
+        kept.any { it.notDone } -> copy(steps = encoded, isDone = false, incompleteReason = NOT_DONE_WITHOUT_REASON)
+        else -> copy(steps = encoded, isDone = false, incompleteReason = null, reviewNote = null)
+    }
 }

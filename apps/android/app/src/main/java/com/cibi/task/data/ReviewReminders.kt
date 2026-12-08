@@ -20,23 +20,18 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.cibi.task.MainActivity
 import com.cibi.task.RoutineApplication
-import java.time.DayOfWeek
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
-import java.time.temporal.TemporalAdjusters
 
 /**
- * When the daily and weekly reviews open. Stored on this phone only: it is a personal rhythm,
- * not data to sync. Defaults: daily at 21:00, weekly on Sunday at 18:00.
+ * When the daily review opens. Stored on this phone only: it is a personal rhythm,
+ * not data to sync. Default: 21:00.
  */
 data class ReviewSchedule(
     val dailyOn: Boolean = true,
     val dailyTime: LocalTime = LocalTime.of(21, 0),
-    val weeklyOn: Boolean = true,
-    val weeklyDay: DayOfWeek = DayOfWeek.SUNDAY,
-    val weeklyTime: LocalTime = LocalTime.of(18, 0),
 ) {
     /** The daily review opens at its time; an earlier day is always open. */
     fun dailyOpen(
@@ -44,20 +39,9 @@ data class ReviewSchedule(
         now: LocalDateTime,
     ): Boolean = day < now.toLocalDate() || (day == now.toLocalDate() && !now.toLocalTime().isBefore(dailyTime))
 
-    /** The weekly review opens on its day and time within that week; earlier weeks are always open. */
-    fun weeklyOpen(
-        weekStart: LocalDate,
-        now: LocalDateTime,
-    ): Boolean = !now.isBefore(weekStart.with(TemporalAdjusters.nextOrSame(weeklyDay)).atTime(weeklyTime))
-
     fun nextDaily(now: LocalDateTime): LocalDateTime {
         val today = now.toLocalDate().atTime(dailyTime)
         return if (now.isBefore(today)) today else today.plusDays(1)
-    }
-
-    fun nextWeekly(now: LocalDateTime): LocalDateTime {
-        val thisWeek = now.toLocalDate().with(TemporalAdjusters.nextOrSame(weeklyDay)).atTime(weeklyTime)
-        return if (now.isBefore(thisWeek)) thisWeek else thisWeek.plusWeeks(1)
     }
 
     companion object {
@@ -69,9 +53,6 @@ data class ReviewSchedule(
             return ReviewSchedule(
                 dailyOn = prefs.getBoolean("daily-on", defaults.dailyOn),
                 dailyTime = LocalTime.ofSecondOfDay(prefs.getInt("daily-time", defaults.dailyTime.toSecondOfDay()).toLong()),
-                weeklyOn = prefs.getBoolean("weekly-on", defaults.weeklyOn),
-                weeklyDay = DayOfWeek.of(prefs.getInt("weekly-day", defaults.weeklyDay.value)),
-                weeklyTime = LocalTime.ofSecondOfDay(prefs.getInt("weekly-time", defaults.weeklyTime.toSecondOfDay()).toLong()),
             )
         }
 
@@ -84,9 +65,6 @@ data class ReviewSchedule(
                 .edit()
                 .putBoolean("daily-on", schedule.dailyOn)
                 .putInt("daily-time", schedule.dailyTime.toSecondOfDay())
-                .putBoolean("weekly-on", schedule.weeklyOn)
-                .putInt("weekly-day", schedule.weeklyDay.value)
-                .putInt("weekly-time", schedule.weeklyTime.toSecondOfDay())
                 .apply()
             ReviewReminders.schedule(context)
         }
@@ -97,14 +75,14 @@ object ReviewReminders {
     private const val CHANNEL = "reviews"
     private const val KIND = "kind"
     private const val DAILY = "daily"
-    private const val WEEKLY = "weekly"
 
-    /** (Re)plans both reminders from the saved schedule. Safe to call on every app start. */
+    /** (Re)plans the daily reminder from the saved schedule. Safe to call on every app start. */
     fun schedule(context: Context) {
         val schedule = ReviewSchedule.load(context)
         val now = LocalDateTime.now()
         plan(context, DAILY, schedule.dailyOn, schedule.nextDaily(now), now)
-        plan(context, WEEKLY, schedule.weeklyOn, schedule.nextWeekly(now), now)
+        // The weekly review is gone; drop any reminder an older version left queued.
+        WorkManager.getInstance(context).cancelUniqueWork("review-reminder-weekly")
     }
 
     private fun plan(
@@ -142,10 +120,7 @@ object ReviewReminders {
                     if (app.tasks.needsDailyReview(ownerId, today.toString())) {
                         notify(context, 1, "Time to review your day", "See what got done and plan tomorrow.")
                     }
-                WEEKLY ->
-                    if (!app.weeklyReviews.hasReview(ownerId, weekStart(today).toString())) {
-                        notify(context, 2, "Your weekly review is ready", "Look back at the week and choose one thing to adjust.")
-                    }
+                else -> Unit
             }
         }
         schedule(context)

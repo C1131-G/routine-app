@@ -30,7 +30,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -41,24 +40,19 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.cibi.task.data.DailyReview
 import com.cibi.task.data.HabitRepository
-import com.cibi.task.data.ReviewSchedule
 import com.cibi.task.data.TaskEntity
-import com.cibi.task.data.WeeklyReviewRepository
 import com.cibi.task.data.habitProgress
 import com.cibi.task.data.isHabitDue
 import com.cibi.task.data.weekStart
 import com.cibi.task.data.weeklySummary
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.launch
 import java.time.LocalDate
-import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 
@@ -68,18 +62,14 @@ fun ProgressScreen(
     taskFlow: Flow<List<TaskEntity>>,
     reviewFlow: Flow<List<DailyReview>>,
     habits: HabitRepository,
-    weeklyReviews: WeeklyReviewRepository,
     onOpenHabit: (String) -> Unit,
 ) {
     val habitFlow = remember(ownerId, habits) { habits.observeHabits(ownerId) }
     val checkinFlow = remember(ownerId, habits) { habits.observeCheckins(ownerId) }
-    val weeklyFlow = remember(ownerId, weeklyReviews) { weeklyReviews.observeWeeklyReviews(ownerId) }
     val tasks by taskFlow.collectAsState(initial = emptyList())
     val dailyReviews by reviewFlow.collectAsState(initial = emptyList())
     val habitList by habitFlow.collectAsState(initial = emptyList())
     val checkins by checkinFlow.collectAsState(initial = emptyList())
-    val savedWeeklyReviews by weeklyFlow.collectAsState(initial = emptyList())
-    val scope = rememberCoroutineScope()
     val today by rememberLocalDate()
     val currentWeek = weekStart(today)
     var selectedWeekText by rememberSaveable { mutableStateOf(currentWeek.toString()) }
@@ -88,10 +78,6 @@ fun ProgressScreen(
     val through = minOf(end, today)
     val summary = weeklySummary(selectedWeek, tasks, habitList, checkins, dailyReviews, through = through)
     val daysSoFar = (ChronoUnit.DAYS.between(selectedWeek, through) + 1).toInt().coerceIn(1, 7)
-    val review = savedWeeklyReviews.firstOrNull { it.weekStart == selectedWeek.toString() }
-    var worked by rememberSaveable(selectedWeek, review?.id) { mutableStateOf(review?.worked.orEmpty()) }
-    var adjust by rememberSaveable(selectedWeek, review?.id) { mutableStateOf(review?.adjust.orEmpty()) }
-    var message by remember { mutableStateOf<String?>(null) }
     var selectedActivityDayText by rememberSaveable { mutableStateOf(today.toString()) }
     val selectedActivityDay = LocalDate.parse(selectedActivityDayText)
     val activeHabits = habitList.filter { it.archivedAt == null }
@@ -120,18 +106,6 @@ fun ProgressScreen(
         }
     }
     val inWeek: (String) -> Boolean = { date -> LocalDate.parse(date) in selectedWeek..end }
-    val resolve: (Boolean) -> Unit = { keepLocal ->
-        review?.let {
-            scope.launch {
-                try {
-                    weeklyReviews.resolveWeeklyConflict(it, keepLocal)
-                    message = null
-                } catch (_: Exception) {
-                    message = "Connect to resolve this review."
-                }
-            }
-        }
-    }
     val weekLabel =
         if (selectedWeek == currentWeek) {
             "This week"
@@ -148,7 +122,6 @@ fun ProgressScreen(
             Text(weekLabel, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).padding(start = 4.dp))
             IconButton(onClick = {
                 selectedWeekText = selectedWeek.minusWeeks(1).toString()
-                message = null
             }) {
                 Icon(
                     Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
@@ -159,7 +132,6 @@ fun ProgressScreen(
             IconButton(
                 onClick = {
                     selectedWeekText = selectedWeek.plusWeeks(1).toString()
-                    message = null
                 },
                 enabled = selectedWeek < currentWeek,
             ) {
@@ -265,44 +237,6 @@ fun ProgressScreen(
         }
         SectionFooter("Full days are orange and join into a run. Lighter days were partly done.")
 
-        val reviewSchedule = ReviewSchedule.load(LocalContext.current)
-        val weeklyOpen =
-            selectedWeek < currentWeek ||
-                review != null ||
-                !reviewSchedule.weeklyOn ||
-                reviewSchedule.weeklyOpen(selectedWeek, LocalDateTime.now())
-        if (weeklyOpen) {
-            SectionHeader("Weekly review", trailing = weekLabel)
-            InsetGroup {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    AppleTextField(
-                        worked,
-                        { worked = it.take(2000) },
-                        label = { Text("What worked this week?") },
-                        modifier = Modifier.fillMaxWidth(),
-                        minLines = 2,
-                    )
-                    AppleTextField(
-                        adjust,
-                        { adjust = it.take(2000) },
-                        label = { Text("What will you adjust next week?") },
-                        modifier = Modifier.fillMaxWidth(),
-                        minLines = 2,
-                    )
-                    PrimaryButton(
-                        onClick = {
-                            scope.launch {
-                                weeklyReviews.saveWeeklyReview(ownerId, selectedWeek.toString(), worked, adjust)
-                            }
-                        },
-                        enabled = worked.isNotBlank() || adjust.isNotBlank(),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text(if (review == null) "Save weekly review" else "Update weekly review") }
-                }
-            }
-        }
-        if (message != null) SectionFooter(requireNotNull(message), color = Apple.colors.red)
-
         val notes = dailyReviews.filter { inWeek(it.reviewDate) && it.note.isNotBlank() }
         if (notes.isNotEmpty()) {
             SectionHeader("Daily reflections")
@@ -317,21 +251,6 @@ fun ProgressScreen(
             }
         }
         BottomBarSpacer()
-    }
-    var conflictSnoozed by remember(review?.id) { mutableStateOf(false) }
-    if (review?.conflict == true && !conflictSnoozed) {
-        ConflictDialog(
-            itemName = "Weekly review, $weekLabel",
-            onKeepLocal = {
-                conflictSnoozed = true
-                resolve(true)
-            },
-            onUseCloud = {
-                conflictSnoozed = true
-                resolve(false)
-            },
-            onLater = { conflictSnoozed = true },
-        )
     }
 }
 

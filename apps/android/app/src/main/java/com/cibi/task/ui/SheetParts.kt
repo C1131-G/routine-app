@@ -10,7 +10,6 @@ import android.text.format.DateFormat
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,7 +26,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -55,7 +53,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -262,10 +259,7 @@ fun BigTitleField(
     }
 }
 
-/**
- * A choice shown as a card: icon, title and a short explanation. Selected cards get an accent
- * outline and a check, so the current answer is obvious at a glance.
- */
+/** A compact grouped choice row with a soft selected fill and clear check state. */
 @Composable
 fun OptionCard(
     icon: ImageVector,
@@ -277,16 +271,20 @@ fun OptionCard(
 ) {
     val tint = MaterialTheme.colorScheme.primary
     val haptics = LocalHapticFeedback.current
-    val outline by animateColorAsState(if (selected) tint else Color.Transparent, Apple.settle(), label = "optionOutline")
+    val container by animateColorAsState(
+        if (selected) MaterialTheme.colorScheme.primaryContainer else Apple.colors.cell,
+        Apple.settle(),
+        label = "optionContainer",
+    )
     Surface(
         selected = selected,
         onClick = {
             if (!selected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
             onClick()
         },
-        shape = RoundedCornerShape(18.dp),
-        color = Apple.colors.cell,
-        modifier = modifier.heightIn(min = 64.dp).border(2.dp, outline, RoundedCornerShape(18.dp)),
+        shape = Apple.cellShape,
+        color = container,
+        modifier = modifier.heightIn(min = 64.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

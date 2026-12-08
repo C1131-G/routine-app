@@ -231,7 +231,7 @@ fun HabitsScreen(
                                 modifier = Modifier.fillMaxWidth().padding(end = 16.dp, top = 6.dp, bottom = 6.dp),
                             ) {
                                 DragGrip(handle, "Move ${habit.title}")
-                                HabitIconTile(quit = habit.kind == "quit", accent = habitAccent(habit.title), size = 32)
+                                HabitIconTile(quit = habit.kind == "quit", accent = habitAccent(), size = 32)
                                 Text(habit.title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                             }
                         }
@@ -374,7 +374,7 @@ private fun HabitListRow(
     val quit = habit.kind == "quit"
     val archived = habit.archivedAt != null
     val progress = remember(habit, checkins, today) { habitProgress(habit, checkins, today) }
-    val accent = habitAccent(habit.title)
+    val accent = habitAccent()
     val (status, statusColor) =
         when {
             archived -> "Archived" to Apple.colors.secondaryLabel

@@ -47,7 +47,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -323,8 +322,7 @@ private fun WeekStrip(
 }
 
 /**
- * Floating "glass" tab bar in the 2026 style: a capsule that hovers above content, with a
- * lens that glides to the selected tab.
+ * Quiet grouped tab bar with an indigo selection that settles without overshoot.
  */
 @Composable
 fun GlassTabBar(
@@ -335,20 +333,16 @@ fun GlassTabBar(
     modifier: Modifier = Modifier,
 ) {
     val haptics = LocalHapticFeedback.current
-    val dark = Apple.colors.groupedBackground == Color.Black
     Surface(
-        modifier =
-            modifier
-                .shadow(18.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.10f), spotColor = Color.Black.copy(alpha = 0.18f))
-                .border(0.5.dp, if (dark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.7f), CircleShape),
-        shape = CircleShape,
-        color = Apple.colors.cell.copy(alpha = if (dark) 0.86f else 0.9f),
+        modifier = modifier,
+        shape = Apple.cellShape,
+        color = Apple.colors.cell,
     ) {
         BoxWithConstraints(modifier = Modifier.padding(5.dp).height(58.dp)) {
             val itemWidth = maxWidth / titles.size
             val lensOffset by animateDpAsState(
                 itemWidth * selected,
-                spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
+                Apple.settle(),
                 label = "tabLens",
             )
             Box(

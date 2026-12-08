@@ -192,7 +192,6 @@ class MainActivity : FragmentActivity() {
                 tasks = if (client != null) ownerId?.let { app.tasks.observe(it) } else null,
                 reviews = if (client != null) ownerId?.let { app.tasks.observeReviews(it) } else null,
                 habitRepository = if (client != null && ownerId != null) app.habits else null,
-                weeklyReviewRepository = if (client != null && ownerId != null) app.weeklyReviews else null,
                 onSignIn = ::signIn,
                 onUnlock = ::unlock,
                 onAddTask = ::addTask,
@@ -319,10 +318,11 @@ class MainActivity : FragmentActivity() {
     private fun completeReview(
         day: String,
         note: String,
+        carryIds: Set<String>,
     ) {
         val user = ownerId ?: return
         lifecycleScope.launch {
-            if (app.tasks.completeReview(user, day, note)) {
+            if (app.tasks.completeReview(user, day, note, carryIds)) {
                 message = "Review saved. Tomorrow's plan is ready."
             } else {
                 message = "Mark every task done or not done before reviewing."

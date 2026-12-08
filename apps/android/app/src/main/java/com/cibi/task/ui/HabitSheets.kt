@@ -149,7 +149,7 @@ fun EditHabitSheet(
 /** How the habit will look in the list, updating as it is typed: colour, icon and name. */
 @Composable
 private fun HabitPreview(draft: HabitDraft) {
-    val accent = habitAccent(draft.title)
+    val accent = habitAccent()
     InsetGroup {
         Row(
             verticalAlignment = Alignment.CenterVertically,

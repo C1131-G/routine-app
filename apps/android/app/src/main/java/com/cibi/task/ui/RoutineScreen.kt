@@ -31,9 +31,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -45,7 +42,6 @@ import com.cibi.task.data.DailyReview
 import com.cibi.task.data.HabitRepository
 import com.cibi.task.data.TaskEntity
 import com.cibi.task.data.TaskStep
-import com.cibi.task.data.WeeklyReviewRepository
 import kotlinx.coroutines.flow.Flow
 
 @Composable
@@ -60,7 +56,6 @@ fun RoutineScreen(
     tasks: Flow<List<TaskEntity>>?,
     reviews: Flow<List<DailyReview>>?,
     habitRepository: HabitRepository?,
-    weeklyReviewRepository: WeeklyReviewRepository?,
     onSignIn: (String, String) -> Unit,
     onUnlock: () -> Unit,
     onAddTask: (String, String, String?, String, String, List<TaskStep>) -> Unit,
@@ -68,7 +63,7 @@ fun RoutineScreen(
     onStepsChange: (TaskEntity, List<TaskStep>) -> Unit = { _, _ -> },
     onReorder: (List<TaskEntity>) -> Unit = {},
     onReviewDetail: (TaskEntity, String, String) -> Unit,
-    onCompleteReview: (String, String) -> Unit,
+    onCompleteReview: (String, String, Set<String>) -> Unit,
     onToggleTask: (TaskEntity) -> Unit,
     onResolveConflict: (TaskEntity, Boolean) -> Unit,
     onDeleteTask: (TaskEntity) -> Unit = {},
@@ -101,7 +96,6 @@ fun RoutineScreen(
                         requireNotNull(tasks),
                         requireNotNull(reviews),
                         requireNotNull(habitRepository),
-                        requireNotNull(weeklyReviewRepository),
                         message,
                         onAddTask,
                         onEditTask,
@@ -130,10 +124,8 @@ private fun AppMark(size: Dp) {
         modifier =
             Modifier
                 .size(size)
-                .shadow(8.dp, RoundedCornerShape(size * 0.225f), ambientColor = MaterialTheme.colorScheme.primary)
                 .clip(RoundedCornerShape(size * 0.225f))
-                // Same indigo-to-violet as the launcher icon.
-                .background(Brush.linearGradient(listOf(Color(0xFF5E5CE6), Color(0xFF8E44D9)))),
+                .background(MaterialTheme.colorScheme.primary),
         contentAlignment = Alignment.Center,
     ) {
         Image(
@@ -230,12 +222,7 @@ private fun LoginScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
-                color =
-                    if (message.startsWith("Your Crou data was deleted")) {
-                        Apple.colors.green
-                    } else {
-                        Apple.colors.red
-                    },
+                color = if (message == "Your Crou data was deleted.") Apple.colors.green else Apple.colors.red,
             )
         }
         Spacer(Modifier.height(24.dp))

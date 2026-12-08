@@ -53,6 +53,7 @@ import com.cibi.task.data.TaskEntity
 import com.cibi.task.data.TaskStep
 import com.cibi.task.data.categoryOrPersonal
 import com.cibi.task.data.isMarkedNotDone
+import com.cibi.task.data.needsMark
 import com.cibi.task.data.stepList
 import com.cibi.task.data.tasksReadyForReview
 import kotlinx.coroutines.flow.Flow
@@ -71,7 +72,7 @@ fun PlanningScreen(
     onStepsChange: (TaskEntity, List<TaskStep>) -> Unit,
     onReorder: (List<TaskEntity>) -> Unit,
     onReviewDetail: (TaskEntity, String, String) -> Unit,
-    onCompleteReview: (String, String) -> Unit,
+    onCompleteReview: (String, String, Set<String>) -> Unit,
     onToggleTask: (TaskEntity) -> Unit,
     onResolveConflict: (TaskEntity, Boolean) -> Unit,
     onDeleteTask: (TaskEntity) -> Unit,
@@ -88,6 +89,8 @@ fun PlanningScreen(
     var reviewMode by rememberSaveable { mutableStateOf(false) }
     var prompted by rememberSaveable { mutableStateOf(false) }
     var reviewNote by remember { mutableStateOf("") }
+    var askingCarry by rememberSaveable { mutableStateOf(false) }
+    var carryOff by remember { mutableStateOf(setOf<String>()) }
     var editing by remember { mutableStateOf<TaskEntity?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
     var openSteps by rememberSaveable { mutableStateOf<String?>(null) }
@@ -108,7 +111,7 @@ fun PlanningScreen(
     val tasks = tasksFor(selected)
     val reviewed = reviews.any { it.reviewDate == selected.toString() }
     val reviewReady = tasksReadyForReview(tasks)
-    val markedCount = tasks.count { it.isDone || it.isMarkedNotDone }
+    val openCount = tasks.count { it.needsMark }
     // The review nudge waits for the chosen time (Settings > Reviews); earlier days are always open.
     val reviewSchedule = ReviewSchedule.load(LocalContext.current)
     val reviewTime = reviewSchedule.dailyOn && reviewSchedule.dailyOpen(selected, LocalDateTime.now())
@@ -258,7 +261,7 @@ fun PlanningScreen(
                 if (reordering) {
                     "Drag the grips to put tasks in your order, then tap the tick."
                 } else {
-                    "Tap a task for its steps. Hold a task to edit it."
+                    "Tap a task for its steps; a task with steps finishes when every step is done. Hold a task to edit it."
                 },
             )
         }
@@ -293,7 +296,17 @@ fun PlanningScreen(
                                 minLines = 2,
                             )
                             PrimaryButton(
-                                onClick = { onCompleteReview(selected.toString(), reviewNote) },
+                                onClick = {
+                                    if (tasks.any { !it.isDone }) {
+                                        // Open tasks start ticked; ones marked not done start unticked.
+                                        carryOff = tasks.filter { it.isMarkedNotDone }.map { it.id }.toSet()
+                                        askingCarry = true
+                                    } else {
+                                        onCompleteReview(selected.toString(), reviewNote, emptySet())
+                                        selectedDateText = selected.plusDays(1).toString()
+                                        reviewMode = false
+                                    }
+                                },
                                 modifier = Modifier.fillMaxWidth(),
                             ) { Text(if (reviewed) "Update review and tomorrow's plan" else "Finish review and plan tomorrow") }
                         }
@@ -307,8 +320,8 @@ fun PlanningScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Time to review your day", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "Mark the ${tasks.size - markedCount} open " +
-                                (if (tasks.size - markedCount == 1) "task" else "tasks") +
+                            "Mark the $openCount open " +
+                                (if (openCount == 1) "task" else "tasks") +
                                 " done or not done to finish.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = Apple.colors.secondaryLabel,
@@ -318,6 +331,42 @@ fun PlanningScreen(
             }
         }
         BottomBarSpacer()
+    }
+    if (askingCarry) {
+        val open = tasks.filter { !it.isDone }
+        val finish: (Set<String>) -> Unit = { carry ->
+            askingCarry = false
+            onCompleteReview(selected.toString(), reviewNote, carry)
+            selectedDateText = selected.plusDays(1).toString()
+            reviewMode = false
+        }
+        AlertDialog(
+            onDismissRequest = { askingCarry = false },
+            title = { Text("Move to tomorrow?", style = MaterialTheme.typography.titleMedium) },
+            text = {
+                Column {
+                    Text(
+                        "Tick the tasks to move to tomorrow's plan.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Apple.colors.secondaryLabel,
+                    )
+                    open.forEach { task ->
+                        val ticked = task.id !in carryOff
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            CompletionCircle(
+                                checked = ticked,
+                                onCheckedChange = { carryOff = if (ticked) carryOff + task.id else carryOff - task.id },
+                                tint = Apple.colors.green,
+                                modifier = Modifier.semantics { contentDescription = "Move ${task.title}" },
+                            )
+                            Text(task.title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { finish(open.map { it.id }.toSet() - carryOff) }) { Text("Continue") } },
+            dismissButton = { TextButton(onClick = { askingCarry = false }) { Text("Cancel", fontWeight = FontWeight.Normal) } },
+        )
     }
     allTasks.firstOrNull { it.id == openSteps }?.let { task ->
         TaskStepsSheet(
@@ -392,11 +441,12 @@ private fun TaskRow(
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp)) {
             // Left: done (green tick). Right: not done (cross). Each side has one meaning.
+            // A task with steps follows them: the circle just opens the steps.
             CompletionCircle(
                 checked = task.isDone,
-                onCheckedChange = { onToggle(task) },
+                onCheckedChange = { if (steps.isEmpty()) onToggle(task) else onOpen() },
                 tint = Apple.colors.green,
-                modifier = Modifier.semantics { contentDescription = "Mark done" },
+                modifier = Modifier.semantics { contentDescription = if (steps.isEmpty()) "Mark done" else "Open steps" },
             )
             Column(
                 modifier =
@@ -430,7 +480,7 @@ private fun TaskRow(
                 }
             }
             // One tap on the cross marks not done (tap again to undo); it hides once the task is done.
-            if (!task.isDone) {
+            if (!task.isDone && steps.isEmpty()) {
                 NotDoneButton(
                     selected = notDone,
                     description = "Mark not done",
