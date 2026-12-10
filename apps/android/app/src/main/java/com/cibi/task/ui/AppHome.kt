@@ -248,7 +248,7 @@ private fun SettingsScreen(
     }
 }
 
-/** The Supabase project this build talks to, e.g. "lmgoabswgeugwmjvtpoz", so a switch is easy to confirm. */
+/** The Supabase project this build talks to, e.g. "abcdefghijklmnopqrst", so a switch is easy to confirm. */
 private fun cloudProject(): String =
     BuildConfig.SUPABASE_URL
         .substringAfter("://")
