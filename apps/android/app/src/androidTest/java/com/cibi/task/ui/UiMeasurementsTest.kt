@@ -77,7 +77,6 @@ class UiMeasurementsTest {
                         false,
                         now,
                         pending = true,
-                        conflict = true,
                         plannedDate = today.toString(),
                         dueTime = "09:30",
                         frequency = "daily",
@@ -154,7 +153,6 @@ class UiMeasurementsTest {
                     },
                     onCompleteReview = { _, _, _ -> },
                     onToggleTask = {},
-                    onResolveConflict = { _, _ -> },
                     onSync = {},
                     onSignOut = {},
                     onExport = {},
@@ -166,9 +164,6 @@ class UiMeasurementsTest {
             composeRule.waitUntil(10_000) {
                 composeRule.onAllNodes(hasText("Morning walk")).fetchSemanticsNodes().isNotEmpty()
             }
-            // The seeded open task is in conflict, so sync asks once with a popup.
-            capture(output, "sync-conflict")
-            composeRule.onNodeWithText("Keep this phone's").performClick()
             composeRule.onAllNodes(hasText("Morning walk") and hasClickAction()).onFirst().performClick()
             capture(output, "task-steps")
             composeRule.onNodeWithContentDescription("Close").performClick()

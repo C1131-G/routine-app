@@ -29,12 +29,6 @@ interface HabitDao {
         updatedAt: String,
     )
 
-    @Query("UPDATE habits SET conflict = 1 WHERE id = :id AND updatedAt = :updatedAt")
-    suspend fun markConflict(
-        id: String,
-        updatedAt: String,
-    )
-
     @Query("DELETE FROM habits WHERE id = :id")
     suspend fun delete(id: String)
 
@@ -61,12 +55,6 @@ interface HabitCheckinDao {
 
     @Query("UPDATE habit_checkins SET pending = 0, conflict = 0, lastSyncedAt = :updatedAt WHERE id = :id AND updatedAt = :updatedAt")
     suspend fun markSynced(
-        id: String,
-        updatedAt: String,
-    )
-
-    @Query("UPDATE habit_checkins SET conflict = 1 WHERE id = :id AND updatedAt = :updatedAt")
-    suspend fun markConflict(
         id: String,
         updatedAt: String,
     )

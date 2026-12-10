@@ -74,7 +74,6 @@ fun PlanningScreen(
     onReviewDetail: (TaskEntity, String, String) -> Unit,
     onCompleteReview: (String, String, Set<String>) -> Unit,
     onToggleTask: (TaskEntity) -> Unit,
-    onResolveConflict: (TaskEntity, Boolean) -> Unit,
     onDeleteTask: (TaskEntity) -> Unit,
     onSync: () -> Unit,
 ) {
@@ -96,8 +95,6 @@ fun PlanningScreen(
     var openSteps by rememberSaveable { mutableStateOf<String?>(null) }
     var reordering by rememberSaveable { mutableStateOf(false) }
     var filter by rememberSaveable { mutableStateOf("personal") }
-    // Sync runs on its own; it only needs a person for a real conflict, shown as a popup.
-    var snoozedConflicts by remember { mutableStateOf(setOf<String>()) }
     val tasksFor: (LocalDate) -> List<TaskEntity> = { day ->
         allTasks
             .filter { it.plannedDate == day.toString() }
@@ -392,20 +389,6 @@ fun PlanningScreen(
                 onDeleteTask(task)
                 editing = null
             },
-        )
-    }
-    tasks.firstOrNull { it.conflict && it.id !in snoozedConflicts }?.let { task ->
-        ConflictDialog(
-            itemName = task.title,
-            onKeepLocal = {
-                snoozedConflicts = snoozedConflicts + task.id
-                onResolveConflict(task, true)
-            },
-            onUseCloud = {
-                snoozedConflicts = snoozedConflicts + task.id
-                onResolveConflict(task, false)
-            },
-            onLater = { snoozedConflicts = snoozedConflicts + task.id },
         )
     }
     if (adding) {

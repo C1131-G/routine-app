@@ -49,12 +49,4 @@ class WeeklyReviewRepository(
     suspend fun clear() = weeklyReviews.clear()
 
     suspend fun sync(ownerId: String) = syncEngine.sync(ownerId)
-
-    suspend fun resolveWeeklyConflict(
-        review: WeeklyReview,
-        keepLocal: Boolean,
-    ) {
-        syncEngine.resolveWeeklyConflict(review, keepLocal)
-        scheduleSync()
-    }
 }

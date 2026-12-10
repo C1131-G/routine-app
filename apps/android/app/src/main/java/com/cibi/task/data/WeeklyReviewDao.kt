@@ -35,12 +35,6 @@ interface WeeklyReviewDao {
         updatedAt: String,
     )
 
-    @Query("UPDATE weekly_reviews SET conflict = 1 WHERE id = :id AND updatedAt = :updatedAt")
-    suspend fun markConflict(
-        id: String,
-        updatedAt: String,
-    )
-
     @Query("DELETE FROM weekly_reviews")
     suspend fun clear()
 }

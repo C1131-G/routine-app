@@ -137,20 +137,4 @@ class HabitRepository(
     }
 
     suspend fun sync(ownerId: String) = syncEngine.sync(ownerId)
-
-    suspend fun resolveHabitConflict(
-        habit: HabitEntity,
-        keepLocal: Boolean,
-    ) {
-        syncEngine.resolveHabitConflict(habit, keepLocal)
-        scheduleSync()
-    }
-
-    suspend fun resolveCheckinConflict(
-        checkin: HabitCheckin,
-        keepLocal: Boolean,
-    ) {
-        syncEngine.resolveCheckinConflict(checkin, keepLocal)
-        scheduleSync()
-    }
 }

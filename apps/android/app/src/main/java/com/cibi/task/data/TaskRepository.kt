@@ -267,25 +267,6 @@ class TaskRepository(
         reviews.clear()
     }
 
-    suspend fun resolveConflict(
-        task: TaskEntity,
-        keepLocal: Boolean,
-    ) {
-        val remote =
-            supabase
-                .from("tasks")
-                .select {
-                    filter { eq("id", task.id) }
-                }.decodeList<RemoteTask>()
-                .firstOrNull()
-        if (keepLocal) {
-            dao.upsert(task.copy(updatedAt = now(), lastSyncedAt = remote?.updatedAt, pending = true, conflict = false))
-            scheduleSync()
-        } else if (remote != null) {
-            dao.upsert(remote.toLocal())
-        }
-    }
-
     /** Pushes local changes now, or as soon as there is a connection. */
     fun scheduleSync() = enqueueSync(ExistingWorkPolicy.REPLACE)
 
@@ -312,13 +293,11 @@ class TaskRepository(
                     .associateBy { it.id }
 
             dao.pending(ownerId).forEach { local ->
-                val remote = remoteBefore[local.id]
-                if (remote != null && local.lastSyncedAt != null && Instant.parse(remote.updatedAt) != Instant.parse(local.lastSyncedAt)) {
-                    dao.markConflict(local.id, local.updatedAt)
-                } else {
+                if (!cloudWins(remoteBefore[local.id]?.updatedAt, local.updatedAt, local.lastSyncedAt)) {
                     supabase.from("tasks").upsert(local.toRemote())
-                    dao.markSynced(local.id, local.updatedAt)
                 }
+                // Clearing the pending mark lets the pull below bring in the cloud copy when it won.
+                dao.markSynced(local.id, local.updatedAt)
             }
 
             val localById = dao.all(ownerId).associateBy { it.id }

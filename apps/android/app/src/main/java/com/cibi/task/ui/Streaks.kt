@@ -32,12 +32,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.LocalFireDepartment
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
@@ -187,28 +185,6 @@ fun NotDoneButton(
             Icon(Icons.Rounded.Close, contentDescription = null, tint = cross, modifier = Modifier.size(18.dp))
         }
     }
-}
-
-/** Shown only when the same item changed on two devices: the one sync case a person must decide. */
-@Composable
-fun ConflictDialog(
-    itemName: String,
-    onKeepLocal: () -> Unit,
-    onUseCloud: () -> Unit,
-    onLater: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onLater,
-        title = { Text("Changed on another device", style = MaterialTheme.typography.titleMedium) },
-        text = {
-            Text(
-                "\"$itemName\" was edited here and somewhere else before they synced. Which version do you want to keep?",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        },
-        confirmButton = { TextButton(onClick = onKeepLocal) { Text("Keep this phone's") } },
-        dismissButton = { TextButton(onClick = onUseCloud) { Text("Use the cloud version", fontWeight = FontWeight.Normal) } },
-    )
 }
 
 /**

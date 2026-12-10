@@ -105,7 +105,6 @@ fun HabitsScreen(
     // A successful check-in for today waits here until the new streak is visible, then celebrates.
     var celebrateFor by remember { mutableStateOf<Pair<String, Int>?>(null) }
     var celebration by remember { mutableStateOf<HabitEntity?>(null) }
-    var snoozedConflicts by remember { mutableStateOf(setOf<String>()) }
     val checkInToday: (HabitEntity, Boolean, String) -> Unit = { habit, succeeded, note ->
         if (succeeded) celebrateFor = habit.id to habitProgress(habit, checkins, today).streak
         scope.launch { repository.checkIn(habit, today.toString(), succeeded, note) }
@@ -299,39 +298,6 @@ fun HabitsScreen(
                 },
             todayIndex = today.dayOfWeek.value - 1,
             onDismiss = { celebration = null },
-        )
-    }
-
-    // Sync is silent; only a real conflict between devices asks the person to choose.
-    val habitConflict = habits.firstOrNull { it.conflict && it.id !in snoozedConflicts }
-    val checkinConflict = checkins.firstOrNull { it.conflict && it.id !in snoozedConflicts }
-    val resolveFailed = { message = "Connect to the internet to resolve this change." }
-    if (habitConflict != null) {
-        ConflictDialog(
-            itemName = habitConflict.title,
-            onKeepLocal = {
-                snoozedConflicts = snoozedConflicts + habitConflict.id
-                scope.launch { runCatching { repository.resolveHabitConflict(habitConflict, true) }.onFailure { resolveFailed() } }
-            },
-            onUseCloud = {
-                snoozedConflicts = snoozedConflicts + habitConflict.id
-                scope.launch { runCatching { repository.resolveHabitConflict(habitConflict, false) }.onFailure { resolveFailed() } }
-            },
-            onLater = { snoozedConflicts = snoozedConflicts + habitConflict.id },
-        )
-    } else if (checkinConflict != null) {
-        val title = habits.firstOrNull { it.id == checkinConflict.habitId }?.title ?: "Check-in"
-        ConflictDialog(
-            itemName = "$title, ${LocalDate.parse(checkinConflict.checkinDate).format(DateTimeFormatter.ofPattern("d MMM"))}",
-            onKeepLocal = {
-                snoozedConflicts = snoozedConflicts + checkinConflict.id
-                scope.launch { runCatching { repository.resolveCheckinConflict(checkinConflict, true) }.onFailure { resolveFailed() } }
-            },
-            onUseCloud = {
-                snoozedConflicts = snoozedConflicts + checkinConflict.id
-                scope.launch { runCatching { repository.resolveCheckinConflict(checkinConflict, false) }.onFailure { resolveFailed() } }
-            },
-            onLater = { snoozedConflicts = snoozedConflicts + checkinConflict.id },
         )
     }
 

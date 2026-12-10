@@ -37,12 +37,6 @@ interface TaskDao {
         updatedAt: String,
     )
 
-    @Query("UPDATE tasks SET conflict = 1 WHERE id = :id AND updatedAt = :updatedAt")
-    suspend fun markConflict(
-        id: String,
-        updatedAt: String,
-    )
-
     @Query("DELETE FROM tasks WHERE id = :id")
     suspend fun deleteById(id: String)
 

@@ -136,7 +136,7 @@ class MainActivity : FragmentActivity() {
         }
         val client = app.supabase
         ownerId = preferences.getString("owner-id", null)
-        locked = ownerId != null
+        locked = ownerId != null && lockDue()
         if (client != null) {
             lifecycleScope.launch {
                 client.auth.sessionStatus.collect { status ->
@@ -144,7 +144,8 @@ class MainActivity : FragmentActivity() {
                         is SessionStatus.Authenticated -> {
                             val restoring = ownerId == null
                             ownerId = status.session.user?.id ?: client.auth.currentUserOrNull()?.id
-                            if (restoring) locked = !signingIn && preferences.getBoolean("has-session", false)
+                            if (restoring) locked = !signingIn && preferences.getBoolean("has-session", false) && lockDue()
+                            if (signingIn) rememberUnlock()
                             signingIn = false
                             preferences
                                 .edit()
@@ -201,7 +202,6 @@ class MainActivity : FragmentActivity() {
                 onReviewDetail = ::reviewDetail,
                 onCompleteReview = ::completeReview,
                 onToggleTask = ::toggleTask,
-                onResolveConflict = ::resolveConflict,
                 onDeleteTask = ::deleteTask,
                 onSync = { app.tasks.scheduleSync() },
                 onSignOut = ::signOut,
@@ -214,8 +214,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onStart() {
         super.onStart()
-        val backgroundAt = preferences.getLong("background-at", 0L)
-        if (ownerId != null && !locked && backgroundAt > 0 && System.currentTimeMillis() - backgroundAt >= 5 * 60_000) {
+        if (ownerId != null && !locked && lockDue()) {
             locked = true
             autoUnlockRequested = false
         }
@@ -238,11 +237,6 @@ class MainActivity : FragmentActivity() {
         autoUnlockRequested = true
         unlockRetryAvailable = false
         unlock()
-    }
-
-    override fun onStop() {
-        preferences.edit().putLong("background-at", System.currentTimeMillis()).apply()
-        super.onStop()
     }
 
     private fun signIn(
@@ -332,20 +326,6 @@ class MainActivity : FragmentActivity() {
 
     private fun toggleTask(task: TaskEntity) {
         lifecycleScope.launch { app.tasks.setDone(task, !task.isDone) }
-    }
-
-    private fun resolveConflict(
-        task: TaskEntity,
-        keepLocal: Boolean,
-    ) {
-        lifecycleScope.launch {
-            try {
-                app.tasks.resolveConflict(task, keepLocal)
-                message = null
-            } catch (_: Exception) {
-                message = "Connect to the internet to resolve this change."
-            }
-        }
     }
 
     private fun signOut() {
@@ -466,6 +446,10 @@ class MainActivity : FragmentActivity() {
         autoUnlockRequested = false
         unlockRetryAvailable = false
         message = null
-        preferences.edit().putLong("background-at", 0L).apply()
+        rememberUnlock()
     }
+
+    private fun lockDue() = unlockDue(preferences.getLong("unlocked-at", 0L))
+
+    private fun rememberUnlock() = preferences.edit().putLong("unlocked-at", System.currentTimeMillis()).apply()
 }

@@ -64,7 +64,6 @@ fun AppHome(
     onReviewDetail: (TaskEntity, String, String) -> Unit,
     onCompleteReview: (String, String, Set<String>) -> Unit,
     onToggleTask: (TaskEntity) -> Unit,
-    onResolveConflict: (TaskEntity, Boolean) -> Unit,
     onDeleteTask: (TaskEntity) -> Unit,
     onSync: () -> Unit,
     onSignOut: () -> Unit,
@@ -120,7 +119,6 @@ fun AppHome(
                                         onReviewDetail,
                                         onCompleteReview,
                                         onToggleTask,
-                                        onResolveConflict,
                                         onDeleteTask,
                                         onSync,
                                     )
